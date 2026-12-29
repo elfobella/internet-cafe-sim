@@ -43,6 +43,7 @@ svg{display:block}img{-webkit-user-drag:none}#c.px{image-rendering:pixelated}
 
 /* ---- kombo, büyük yazılar, coşku ---- */
 #combo{position:absolute;right:12px;top:calc(158px + var(--t));text-align:center;pointer-events:none;transform:rotate(4deg);transform-origin:100% 0;min-width:84px}
+@media(min-height:520px){#combo{transition:top .25s}#banner:not([hidden]):not(.mini)~#combo{top:calc(204px + var(--t))}} /* geniş olay şeridi açıkken kombo onun altına iner */
 #combo b{display:block;font:400 42px/1 var(--d);color:#fff;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill}
 #combo[data-l="2"] b{color:var(--yel);font-size:47px}#combo[data-l="3"] b{color:#ff6a9a;font-size:52px}
 #combo span{display:block;font:400 17px/1 var(--d);color:#8dffa8;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;margin-top:1px}

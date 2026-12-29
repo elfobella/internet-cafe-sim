@@ -268,7 +268,7 @@ export class View {
   }
 
   // ---------- kamera ----------
-  resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; this.w = w; this.h = h; this.r.setPixelRatio(this.lo ? LOW : this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 44 : 32; this.cam.updateProjectionMatrix(); }
+  resize() { this.blank = true; const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; this.w = w; this.h = h; this.r.setPixelRatio(this.lo ? LOW : this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 44 : 32; this.cam.updateProjectionMatrix(); }
   // Retro Çılgın Saat: ekran iri piksellerle çizilir
   lowRes(on) { on = !!on; if (on === !!this.lo) return; this.lo = on; this.canvas.classList.toggle('px', on); this.resize(); }
   zoom(f) { this.rig.tDist = clamp(this.rig.tDist * f, 7, 30); }
@@ -307,7 +307,7 @@ export class View {
     this.me.position.set(p.x, .028, p.z); this.me.scale.setScalar(1 + Math.sin(t * 3) * .05); this.me.visible = !this.hidePc; if (g.fever > 0) this.me.material.color.setHSL(t % 1, 1, .6); else this.me.material.color.set(YEL);
     if (this.hint) { this.arrow.visible = true; this.arrow.position.set(this.hint.x, this.hint.y + .3 + Math.abs(Math.sin(t * 4)) * .22, this.hint.z); this.arrow.rotation.y = t * 1.8; } else this.arrow.visible = false;
     this.scene.updateMatrixWorld(); this.chars.faces(sim); this.fx.end();
-    this.r.info.reset(); this.r.setClearAlpha(1); this.r.render(this.scene, this.cam);
+    this.r.info.reset(); this.r.setClearAlpha(1); this.r.render(this.scene, this.cam); this.blank = false;
   }
   taskPos(q) { switch (q.type) { case 'serve': return SERVE; case 'fuse': return FUSE; case 'modem': return MODEM; case 'atari': return this.g.atariSpot; case 'phone': return PHONE; case 'repair': { const d = DESKS[q.target.slot]; return { x: d.x, z: d.z + .9 }; } case 'deliver': case 'hide': case 'wake': case 'talk': return q.target.pc ? { x: q.target.x, z: q.target.z + .3 } : null; } return q.target; }
 }

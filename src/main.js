@@ -31,6 +31,7 @@ async function boot() {
     reset() { dead = true; save.wipe(); location.reload(); },
   };
   const ui = new UI(g, v, api); setupInput($('#c'), g, v, ui, $('#joy')); if (!g.s.set.shadows) v.r.shadowMap.enabled = false;
+  v.dpr = g.s.set.q = Math.min(v.dpr, (g.s.set.q || 2) + .25); v.resize(); // geçen sefer inilen kalitenin bir basamak üstünden başla
   g.mini = (kind, info) => ui.games.open(kind, info);
 
   const mine = w => w === g.player, on = {
@@ -70,15 +71,18 @@ async function boot() {
 
   let last = performance.now(), slow = 0, acc = 0, saveT = 0, hudT = 0, n = 0;
   function frame(now) {
-    requestAnimationFrame(frame); let dt = Math.max(0, (now - last) / 1000); last = now; n++; if (dt > .25) dt = .016;
+    requestAnimationFrame(frame); const raw = Math.max(0, (now - last) / 1000); last = now; n++; let dt = raw > 1 ? .016 : Math.min(raw, .25); // bir saniyeden uzun boşluk, uygulamanın arka planda kalmasıdır
     const sim = started && !ui.paused ? dt * g.s.set.speed : 0; let ran = 0;
     if (sim) { acc = Math.min(acc + sim, .3); while (acc > 0 && !ui.paused) { const s = Math.min(acc, .05); g.update(s); acc -= s; ran += s; } }
-    if (!ui.games.on || n % 8 === 0) v.render(dt, ran); // mini oyun açıkken arkadaki sahne neredeyse durur
+    // Kare hızı düşükse önce çözünürlük, sonra gölge azalır. Çizimden önce yapılmalı: boyut değişince tuval silinir, sonra yapılırsa ekran bir an boş kalır
+    // Çok yavaş karede (saniyede 16'dan az) daha çabuk ve daha büyük adımla iner; bulunan ayar sonraki açılışta hatırlanır.
+    if (started && !ui.games.on && raw < 1 && (slow = slow * .96 + (raw > .06 ? .09 : raw > .026 ? .04 : 0)) > .7) {
+      slow = .2; if (v.dpr > 1) { v.dpr = Math.max(1, v.dpr - (raw > .06 ? .5 : .25)); v.resize(); } else if (g.s.set.shadows) { g.s.set.shadows = false; api.apply(); } else if (v.dpr > .8) { v.dpr = .8; v.resize(); } g.s.set.q = v.dpr;
+    }
+    if (!ui.games.on || n % 8 === 0 || v.blank) v.render(dt, ran); // mini oyun açıkken arkadaki sahne neredeyse durur
     if ((hudT -= dt) <= 0) { hudT = .12; if (started) ui.hud(); } if (started) ui.world(sim ? dt : 0);
     if (sim && (saveT += dt) > 8) { saveT = 0; doSave(); }
-    // Kare hızı düşükse önce çözünürlük, sonra gölge azalır
-    if (ui.games.on || !started) return; slow = slow * .96 + (dt > .026 ? .04 : 0); if (slow < .7) return; slow = .2;
-    if (v.dpr > 1) { v.dpr = Math.max(1, v.dpr - .25); v.resize(); } else if (g.s.set.shadows) { g.s.set.shadows = false; api.apply(); } else if (v.dpr > .8) { v.dpr = .8; v.resize(); }
+    if (v.blank) v.render(0, 0); // arayüz bu karede tuvale dokunduysa boş kare gösterme
   }
   addEventListener('resize', () => { v.resize(); if (ui.tab) ui.draw(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { doSave(); suspend(); } else { last = performance.now(); resume(); } });
