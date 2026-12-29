@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, newState, loadState, DOOR, SERVE } from '../src/game.js';
@@ -5,6 +6,7 @@ import * as D from '../src/data.js';
 import { playDay, shop, chat } from './bot.mjs';
 import { FRIENDS, CALLS, QUIZ, FEVERS, SEASONS, TALK_BY, seasonOf } from '../src/story.js';
 import { apply, bond, forecast, visit } from '../src/social.js';
+import { iconKeys, iconFile } from '../src/icons.js';
 
 const run = (g, sec, fn) => { for (let t = 0; t < sec && g.phase !== 'summary'; t += .05) { g.update(.05); fn?.(g); } };
 const zero = () => Object.fromEntries(D.PART_KEYS.map(k => [k, 0]));
@@ -197,4 +199,12 @@ test('tempo ve denge: bot 25 gün oynar', () => {
   }
   if (process.env.LOG) console.log(log.join('\n'));
   assert.ok(idle / time < .2, 'ilk günlerde oyuncu boş bekliyor'); assert.ok(g.s.level >= 8 && g.s.level <= 20, 'seviye ' + g.s.level); assert.ok(g.s.pcs.length >= 12);
+});
+
+test('arayüzdeki her simgenin hazır görseli var, fazladan dosya yok', () => {
+  const have = new Set(readdirSync(new URL('../src/icons/', import.meta.url))), want = iconKeys().map(iconFile);
+  assert.deepEqual(want.filter(f => !have.has(f)), [], 'eksik simge: npm run icons'); assert.deepEqual([...have].filter(f => !want.includes(f)), [], 'artık kullanılmayan simge: npm run icons');
+  // Koddaki düz yazılmış simge adları da listede olmalı
+  const keys = new Set(iconKeys()), src = readdirSync(new URL('../src/', import.meta.url)).filter(f => f.endsWith('.js') && f !== 'thumbs.js').map(f => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n');
+  const used = [...src.matchAll(/'((?:icon|person|gift|equip|infra|food|hat|decor|skill|pc|ride|place|light|desk):[a-z0-9]+)'/g)].map(m => m[1]); assert.ok(used.length > 40); assert.deepEqual(used.filter(k => !keys.has(k)), []);
 });

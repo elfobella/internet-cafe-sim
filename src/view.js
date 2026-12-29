@@ -31,7 +31,7 @@ export class View {
   constructor(canvas, game) {
     this.g = game; this.canvas = canvas;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-    r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
+    r.debug.checkShaderErrors = !!import.meta.env.DEV; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2); r.setPixelRatio(this.dpr);
     this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = false; this.cam = new THREE.PerspectiveCamera(38, 1, 1, 90);
     this.mats = makeMats(); this.atlas = T.screenAtlas(); this.mats.scr.map = this.atlas;
@@ -42,8 +42,11 @@ export class View {
     this.t = 0; this.fx = new Fx(this.scene, this.mats); this.chars = new Chars(this); this.thumbs = new Thumbs(this); this.stations = new Map(); this.rows = new Map(); this.shots = [];
     this.signT = T.signTex(game.s.name); this.neonT = T.signTex(game.s.name, true); this.postT = T.posters();
     this.shell = new THREE.Group(); this.decor = new THREE.Group(); this.pcs = new THREE.Group(); this.scene.add(this.shell, this.decor, this.pcs); this.street = new Street(this);
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(.35, 1.0, 1, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#7bffcf', transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); this.beam.frustumCulled = this.beam.visible = false; this.scene.add(this.beam); // UFO ışını
     this.buildDirt(); this.buildMarks(); this.buildProps(); this.buildWeather(); this.extras = new Extras(this); this.rebuildAll(); this.resize();
   }
+  // Gizli nesnelerin gölgelendiricileri de açılışta derlenir: ilk Çılgın Saat, UFO ve akşam ışığı takılmasın
+  prime() { return this.r.compileAsync(this.scene, this.cam).catch(() => {}); }
   clear(g) { g.traverse(o => { if (o.geometry && !o.userData.keep) o.geometry.dispose(); if (o.userData.own) { if (!o.userData.map) o.material.map?.dispose(); o.material.dispose(); } }); g.clear(); }
   rebuildAll() { this.street.build(this.g.s.looks.place); this.buildShell(); this.buildDecor(); this.buildPCs(); }
   plane(w, h, map, x, y, z, rx = 0, ry = 0, o = {}) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, transparent: !!o.tr, toneMapped: false, depthWrite: !o.tr })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); m.userData.own = 1; m.userData.map = !!o.keep; return m; }
@@ -205,7 +208,7 @@ export class View {
       this.convoy.forEach((o, i) => { const x = -12 + 3 * e.t - i * 3.3; o.visible = true; o.position.set(x, -.07 + Math.abs(Math.sin(t * 10 + i)) * .03, 5.3); if (x > -13 && x < 9 && Math.random() < dt * 5) fx.burst(Math.random() < .5 ? 'confetti' : 'note', x, 1.3, 5.3, 2); });
     } else if (this.convoy?.[0].visible) for (const o of this.convoy) o.visible = false;
     if (e?.type === 'ufo') {
-      if (!this.ship) { this.ship = this.mk(ufo); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(.35, 1.0, 1, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#7bffcf', transparent: true, opacity: .3, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); this.beam.frustumCulled = false; this.scene.add(this.beam); }
+      this.ship ||= this.mk(ufo);
       const s = this.ship, d = Math.min(1, e.t / 2.4), park = Math.max(0, Math.min(1, (e.t - 4.2) / 1.6)), up = (e.up || 0) / 2.4; s.visible = true;
       const y = lerp(14, 3.1, 1 - (1 - d) ** 3) + park * 1.4 + up * up * 16, x = DOOR.x - park * 2.6, z = 3.2 + park * 2; s.position.set(x, y + Math.sin(t * 2.4) * .08, z); s.rotation.y = t * 1.6; s.rotation.z = Math.sin(t * 1.7) * .06;
       const on = (d > .85 && park < .15) || (e.up > .1 && up < .5); this.beam.visible = on; if (on) { this.beam.position.set(x, y / 2, z); this.beam.scale.set(1 + Math.sin(t * 20) * .04, y, 1); } if (Math.random() < dt * 6) fx.burst('spark', x + (Math.random() - .5) * 2, y, z, 1);

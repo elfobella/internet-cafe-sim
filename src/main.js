@@ -66,16 +66,13 @@ async function boot() {
   };
   v.boom = () => sfx('boom'); g.on = (t, d) => { v.on(t, d); on[t]?.(d || {}); };
 
-  // Simgeler önceden çizilir ki sayfalar takılmadan açılsın
-  const P = (o, k) => Object.keys(o).map(x => k + ':' + x), soon = ['icon:coin', 'cat', 'person:player', ...P(D.FOOD, 'food'), ...Object.values(D.CARDS).map(c => c.icon), ...Object.values(D.EVENTS).map(e => e.icon), 'icon:simsek', 'icon:kupa', 'infra:net', 'icon:telefon', 'icon:radyo', 'icon:yildiz', 'icon:palet', ...P(FRIENDS, 'person'), 'person:murat'], rest = [...D.PART_KEYS.flatMap(k => [0, 1, 2, 3, 4].map(i => `${k}:${i}`)), ...P(D.CUSTOMERS, 'person'), ...P(D.GUESTS, 'person'), ...P(D.STAFF, 'person'), ...P(D.SKILLS, 'skill'), ...P(D.EQUIP, 'equip'), ...P(D.DECOR, 'decor'), ...P(D.INFRA, 'infra'), ...['floor', 'wall', 'desk', 'light', 'place'].flatMap(k => P(D.LOOKS[k].items, k)), ...P(D.HATS, 'hat'), ...P(D.RIDES, 'ride'), ...P(FRIENDS, 'gift')];
-  v.thumbs.warm([...soon, ...rest]);
+  setTimeout(() => v.prime(), 150); setTimeout(() => v.thumbs.preload(), 900);
 
   let last = performance.now(), slow = 0, acc = 0, saveT = 0, hudT = 0, n = 0;
   function frame(now) {
     requestAnimationFrame(frame); let dt = Math.max(0, (now - last) / 1000); last = now; n++; if (dt > .25) dt = .016;
     const sim = started && !ui.paused ? dt * g.s.set.speed : 0; let ran = 0;
     if (sim) { acc = Math.min(acc + sim, .3); while (acc > 0 && !ui.paused) { const s = Math.min(acc, .05); g.update(s); acc -= s; ran += s; } }
-    if (!v.lo && (!started || n % 5 === 0)) v.thumbs.tick();
     if (!ui.games.on || n % 8 === 0) v.render(dt, ran); // mini oyun açıkken arkadaki sahne neredeyse durur
     if ((hudT -= dt) <= 0) { hudT = .12; if (started) ui.hud(); } if (started) ui.world(sim ? dt : 0);
     if (sim && (saveT += dt) > 8) { saveT = 0; doSave(); }

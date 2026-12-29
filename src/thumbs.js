@@ -1,4 +1,4 @@
-// Mağaza ve arayüz simgeleri: her biri oyunun kendi 3B modelinden bir kez çizilir.
+// Mağaza ve arayüz simgeleri: hepsi oyunun kendi 3B modellerinden. Küçükler hazır dosyadır (npm run icons), konuşma portreleri o anda çizilir.
 import * as THREE from 'three';
 import { Kit } from './kit.js';
 import * as M from './models.js';
@@ -6,6 +6,9 @@ import * as T from './textures.js';
 import { person, cat } from './people.js';
 import { Fx, FACE } from './fx.js';
 import { Street, ufo, PLACES } from './street.js';
+import { iconFile } from './icons.js';
+
+const FILES = import.meta.glob('./icons/*.webp', { eager: true, query: '?url', import: 'default' });
 
 const Y = '#ffc61a', RED = '#f0432e', INK = '#2b2330', W = '#fbf8f0', PARTS = ['cpu', 'gpu', 'ram', 'disk', 'cooler', 'monitor', 'keyboard', 'mouse', 'headset', 'chair'];
 const coin = (k, x, y, z, o = {}) => { k.cyl(.12, .12, .035, Y, x, y, z, { seg: 18, ...o }); k.cyl(.085, .085, .042, '#ffe06a', x, y, z, { seg: 18, ol: 0, ...o }); };
@@ -48,8 +51,13 @@ const DECOR = {
   neon(k) { k.box(1.1, .72, .05, INK, 0, 0, -.06, { b: .04 }); k.tor(.24, .035, '#ff5a28', -.2, 0, 0, { glow: 1, seg: 28 }); k.box(.05, .5, .05, Y, .16, 0, 0, { glow: 1 }); for (const y of [-.22, 0, .22]) k.box(.24, .05, .05, Y, .28, y, 0, { glow: 1 }); },
 };
 
+export const ICON_NAMES = Object.keys(ICON);
 export class Thumbs {
-  constructor(view) { this.v = view; this.map = new Map(); this.queue = []; }
+  constructor(view) { this.v = view; this.map = new Map(); }
+  // S verilmezse küçük simge. Dosyası yoksa o anda çizilir.
+  get(key, S) { return (!S && FILES['./icons/' + iconFile(key)]) || this.live(key, S); }
+  // Dosyalar boş zamanda önbelleğe alınır ki sayfalar ve baloncuklar anında dolsun
+  preload() { const q = Object.values(FILES), next = () => { const u = q.shift(); if (!u) return; const i = new Image(); i.onload = i.onerror = next; i.src = u; }; for (let i = 0; i < 4; i++) next(); }
   // Modeli kur, bakış açısını döndür
   model(k, key) {
     const [kind, id, mood] = key.split(':'), t = +id; let v = { yaw: -.6, pitch: .42 };
@@ -77,9 +85,9 @@ export class Thumbs {
     }
     k.box(.4, .4, .4, Y, 0, 0, 0); return v;
   }
-  get(key, S = 160) {
+  live(key, S = 160) {
     const name = S === 160 ? key : key + '@'; if (this.map.has(name)) return this.map.get(name); const [kind, id] = key.split(':');
-    if (this.v.lo) { this.v.lowRes(false); const u = this.get(key, S); this.v.lowRes(true); return u; } S = Math.min(S, this.v.r.domElement.width, this.v.r.domElement.height);
+    if (this.v.lo) { this.v.lowRes(false); const u = this.live(key, S); this.v.lowRes(true); return u; } S = Math.min(S, this.v.r.domElement.width, this.v.r.domElement.height);
     if (kind === 'floor' || kind === 'wall') { const u = T.swatch(kind, id); this.map.set(key, u); return u; }
     const v = this.v, r = v.r, box = new THREE.Box3(), size = new THREE.Vector3(), ctr = new THREE.Vector3(); let k = new Kit(), o = this.model(k, key), rad = 1;
     const p = k.b, all = Object.values(p).flatMap(b => b.pos.length ? [b.pos] : []); // ilk kurulum yalnızca ölçü almak için
@@ -95,7 +103,4 @@ export class Thumbs {
     const cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'); if (kind === 'place') { const sky = PLACES[id].sky, q = x.createLinearGradient(0, 0, 0, S); q.addColorStop(0, sky[0]); q.addColorStop(1, PLACES[id].base); x.fillStyle = q; x.fillRect(0, 0, S, S); } x.drawImage(r.domElement, 0, r.domElement.height - S, S, S, 0, 0, S, S); const url = cv.toDataURL('image/png');
     r.setScissorTest(false); r.setViewport(0, 0, v.w, v.h); sc.remove(g); if (face) sc.remove(face.mesh); g.traverse(m => m.geometry?.dispose()); this.map.set(name, url); return url;
   }
-  // Boş karelerde sıradaki simgeleri hazırla: sayfalar anında açılsın
-  warm(keys) { for (const k of keys) if (!this.map.has(k) && !this.queue.includes(k)) this.queue.push(k); }
-  tick() { const k = this.queue.shift(); if (k && !this.map.has(k)) this.get(k); }
 }
