@@ -1,0 +1,1 @@
+{ "appId": "io.github.elfobella.internetkafe", "appName": "İnternet Kafe", "webDir": "dist", "backgroundColor": "#e5341f", "android": { "allowMixedContent": false } }
