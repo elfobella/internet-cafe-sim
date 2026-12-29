@@ -10,6 +10,8 @@ function graph(c) {
   sfxG = c.createGain(); sfxG.gain.value = 1.7; sfxG.connect(master); mus = c.createGain(); mus.gain.value = .27; mus.connect(master);
   noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const a = noiseBuf.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
 }
+// iPhone arama ya da kilit ekranından sonra sesi kapalı bırakır, ilk dokunuşta geri gelir
+addEventListener('pointerup', () => { if (ac && ac.state !== 'running' && !document.hidden) ac.resume().catch(() => {}); });
 export const suspend = () => ac?.suspend?.();
 export const resume = () => ac?.resume?.();
 export const vibe = p => { if (set.haptic) try { navigator.vibrate?.(p); } catch { /* desteklenmiyor */ } };

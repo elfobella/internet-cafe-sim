@@ -9,6 +9,9 @@ import { Mini } from './mini.js';
 import { sfx, vibe } from './audio.js';
 
 export { tl };
+// iPhone'da ana ekrana eklenmemişse nasıl kurulacağını anlat. Kayıt Safari ile uygulama arasında paylaşılmaz, o yüzden oyundan önce söylenir
+const APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), INSTALL = APPLE && !navigator.standalone && !window.Capacitor && window.top === window;
+const HOWTO = `<div class="note row"><img src="./icon-192.png" alt="" width="52" height="52"><span><b>Uygulama gibi kur</b><br>Safari’de Paylaş, sonra Ana Ekrana Ekle. Oradan açıp öyle başla: kaydın uygulamada tutulur.</span></div>`;
 // İlk sürümden gelen oyuncuya bir kez gösterilir
 const NEWS = [['icon:simsek', 'Kombo yap, coşku dolsun'], ['icon:disko', '6 çeşit Çılgın Saat'], ['icon:ufo', '14 çılgın olay'], ['person:cemal', 'Hikâyeli müdavimler'], ['icon:telefon', 'Çalan telefon'], ['monitor:4', '13 mini oyun'], ['icon:palet', 'Posterini kendin çiz'], ['ride:hover', 'Şapkalar ve kaykay'], ['place:uzay', 'Ay’a kadar yeni mekân']];
 const $ = s => document.querySelector(s), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -95,7 +98,7 @@ export class UI {
   head(t, p = '') { return `<header class="sign"><h1>${t}</h1>${p ? `<p>${p}</p>` : ''}</header>`; }
   intro(first) {
     const s = this.g.s, t = k => `<img src="${this.src(k)}" alt="">`, li = (k, x) => `<li>${t(k)}<span>${x}</span></li>`;
-    this.modal(first ? `${this.head('İnternet Kafe', 'Üç hurda bilgisayar, bir semaver, bir de sen.')}<main><ul>${li('person:player', 'Parmağını sürükle, koş. Yanından geçtiğin iş kendiliğinden yapılır.')}${li('icon:simsek', 'İşleri peş peşe yap, kombo büyüsün, coşku barı dolsun.')}${li('icon:disko', 'Bar dolunca Çılgın Saat’i başlat: her şey iki kat para.')}</ul><label>Kafenin adı<input type="text" id="nm" maxlength="26" value="${esc(s.name)}"></label><button class="btn big" data-act="start">Dükkânı aç</button></main>`
+    this.modal(first ? `${this.head('İnternet Kafe', 'Üç hurda bilgisayar, bir semaver, bir de sen.')}<main><ul>${li('person:player', 'Parmağını sürükle, koş. Yanından geçtiğin iş kendiliğinden yapılır.')}${li('icon:simsek', 'İşleri peş peşe yap, kombo büyüsün, coşku barı dolsun.')}${li('icon:disko', 'Bar dolunca Çılgın Saat’i başlat: her şey iki kat para.')}</ul>${INSTALL ? HOWTO : ''}<label>Kafenin adı<input type="text" id="nm" maxlength="26" value="${esc(s.name)}"></label><button class="btn big" data-act="start">Dükkânı aç</button></main>`
       : `${this.head(esc(s.name), `Gün ${s.day}, ${tl(s.money)}`)}<main>${s.news ? `<h3>Neler yeni</h3><div class="unl">${NEWS.map(([k, n], i) => `<div style="animation-delay:${.1 + i * .05}s">${t(k)}${n}</div>`).join('')}</div>` : `<div class="hero">${t('person:player')}${t('cat')}</div>`}<button class="btn big" data-act="resume">Devam et</button></main>`);
   }
   cards() {

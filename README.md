@@ -36,6 +36,10 @@ Telefonda oynanan, 3 boyutlu, Türkçe internet kafe işletme oyunu. Reklamsız,
 
 Bilgisayarda: WASD veya oklar, boşluk tuşuyla Çılgın Saat, Q/E ile döndür, tekerlekle yakınlaştır.
 
+## iPhone
+
+APK iPhone'da çalışmaz. `dist/` klasörü bir HTTPS adresine konur, adres Safari'de açılır, Paylaş > Ana Ekrana Ekle denir. İlk açılıştan sonra internetsiz çalışır. Kayıt, Safari ile ana ekrandaki uygulama arasında ortak değildir; taşımak için Ayarlar'daki kayıt kodu kullanılır.
+
 ## Geliştirme
 
 ```bash
