@@ -1,94 +1,152 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, newState, loadState, DOOR } from '../src/game.js';
+import { Game, newState, loadState, DOOR, SERVE } from '../src/game.js';
 import * as D from '../src/data.js';
+import { playDay, shop } from './bot.mjs';
 
 const run = (g, sec, fn) => { for (let t = 0; t < sec && g.phase !== 'summary'; t += .05) { g.update(.05); fn?.(g); } };
-// Oyunu makul oynayan bir bot: denge ve kilitlenme testi için
-function bot(g) {
-  const s = g.s;
-  if (!g.player.task) {
-    if (g.eventActive === 'elektrik') g.command('fuse', null);
-    else if (g.eventActive === 'internet') g.command('modem', null);
-    const th = g.customers.find(c => c.state === 'dash'); if (th) return g.command('catch', th);
-    if (g.canServe() && !g.taken('serve', null)) return g.command('serve', null);
-    const f = s.pcs.find(p => p.fault && !g.taken('repair', p)); if (f) return g.command('repair', f);
-    const o = g.customers.find(c => c.order && c.pc && s.stock[c.order] > 0 && !g.taken('deliver', c)); if (o) return g.command('deliver', o);
-    const d = g.dirt.find(d => !g.taken('clean', d)); if (d) return g.command('clean', d);
-  }
+const zero = () => Object.fromEntries(D.PART_KEYS.map(k => [k, 0]));
+// Müşterisi, olayı ve arızası olmayan sakin dükkân
+function quiet(over = {}) {
+  const g = new Game(); g.s.plan = []; g.spawnT = 1e9; g.dirt = []; g.faultTick = () => {}; Object.assign(g.s, over); return g;
 }
-function shop(g) {
-  const s = g.s; while (g.quest?.done) g.claimQuest();
-  s.price = Math.round(g.fairPrice);
-  for (const f of Object.keys(D.FOOD)) if (s.equip.includes(D.FOOD[f].equip) && (s.stock[f] || 0) < 4 && s.money > 300) g.buyStock(f);
-  const keep = 250 + Object.values(g.bills()).reduce((a, b) => a + b, 0);
-  for (let i = 0; i < 40; i++) {
-    const o = [];
-    for (const k of Object.keys(D.STAFF)) if (!s.staff[k] && D.STAFF[k].lvl <= s.level) o.push([D.STAFF[k].hire * .8, D.STAFF[k].hire, () => g.hire(k)]);
-    for (const k of Object.keys(D.EQUIP)) if (!s.equip.includes(k) && D.EQUIP[k].lvl <= s.level) o.push([D.EQUIP[k].price * .8, D.EQUIP[k].price, () => g.buyEquip(k)]);
-    if (g.freeSlots().length) o.push([s.pcs.length < 3 + s.level * 1.4 ? D.pcCost(s.pcs.length) * .3 : 1e5, D.pcCost(s.pcs.length), () => g.buyPC()]);
-    else if (D.STAGES[s.stage + 1]?.lvl <= s.level) o.push([0, D.STAGES[s.stage + 1].price, () => g.buyStage()]);
-    for (const p of s.pcs) for (const k of D.PART_KEYS) { const t = p.parts[k] + 1; if (t < 5 && D.TIER_LEVEL[t] <= s.level) { const c = g.upgradeCost(p, k, t); o.push([c * 1.2, c, () => g.upgrade(p, k, t)]); } }
-    for (const k of Object.keys(D.LOOKS)) for (const [id, it] of Object.entries(D.LOOKS[k].items)) if (!s.owned[k].includes(id) && it.lvl <= s.level) o.push([it.price, it.price, () => g.buyLook(k, id)]);
-    for (const [id, it] of Object.entries(D.DECOR)) if (!s.decor.includes(id) && it.lvl <= s.level) o.push([it.price, it.price, () => g.buyDecor(id)]);
-    for (const k of Object.keys(D.INFRA)) { const t = D.INFRA[k].tiers[s.infra[k] + 1]; if (t && t.lvl <= s.level) o.push([t.price, t.price, () => g.buyInfra(k)]); }
-    o.sort((a, b) => a[0] - b[0]); if (!o.length || s.money - o[0][1] < keep) break; o[0][2]();
-  }
+function seated(g, n, type = 'ogrenci') {
+  const out = [];
+  for (let i = 0; i < n; i++) { const c = g.spawn(type); c.needT = 1e9; c.trashT = 1e9; g.seatAt(c, g.s.pcs[i]); const p = g.seat(c.pc); Object.assign(c, { x: p.x, z: p.z, state: 'play', path: null, playedH: 0, stayH: 50 }); out.push(c); }
+  return out;
 }
 
 test('her masa yuvasına kapıdan ulaşılıyor', () => {
   const s = newState(); s.stage = 2; s.decor = ['atari'];
-  s.pcs = D.DESKS.map((_, i) => ({ slot: i, parts: { ...s.pcs[0].parts }, fault: null }));
+  s.pcs = D.DESKS.map((_, i) => ({ slot: i, parts: zero(), fault: null }));
   const g = new Game(s);
-  for (const pc of s.pcs) { const a = g.approach(pc); const p = g.nav.path(DOOR.x, -.6, a.x, a.z); assert.ok(p, 'yuva ' + pc.slot); assert.ok(g.nav.free(a.x, a.z), 'yaklaşma noktası kapalı ' + pc.slot); }
-  for (const p of [{ x: 2.45, z: -1.6 }, { x: 3.1, z: -.55 }, { x: 2.7, z: -3.55 }]) assert.ok(g.nav.path(DOOR.x, -.6, p.x, p.z));
+  for (const pc of s.pcs) {
+    const a = g.approach(pc);
+    assert.ok(g.nav.path(DOOR.x, -.6, a.x, a.z), 'yuva ' + pc.slot); assert.ok(g.nav.free(a.x, a.z), 'yaklaşma noktası kapalı ' + pc.slot);
+  }
+  for (const p of [SERVE, { x: 3.1, z: -.55 }, { x: 2.7, z: -3.55 }, g.atariSpot]) assert.ok(g.nav.path(DOOR.x, -.6, p.x, p.z));
 });
 
 test('kayıt gidiş dönüşü ve bozuk kayıt', () => {
-  const g = new Game(); g.s.money = 5000; g.buyPC(); g.upgrade(g.s.pcs[0], 'gpu', 1); run(g, 60, bot);
+  const g = new Game(); g.s.money = 5000; g.buyPC(); g.upgrade(g.s.pcs[0], 'gpu', 1); playDay(g, .9, () => {}); g.beginDay(); run(g, 20);
   const back = loadState(JSON.parse(JSON.stringify(g)));
-  assert.equal(back.pcs.length, 3); assert.equal(back.pcs[0].parts.gpu, 1); assert.equal(back.money, g.s.money);
+  assert.equal(back.pcs.length, 4); assert.ok(back.pcs[0].parts.gpu >= 1); assert.equal(back.money, g.s.money); assert.deepEqual(back.goals, g.s.goals);
   new Game(back).update(.05);
-  for (const bad of [null, 5, {}, { pcs: 'x' }]) assert.equal(loadState(bad).pcs.length, 2);
+  for (const bad of [null, 5, {}, { pcs: 'x' }]) assert.equal(loadState(bad).pcs.length, 3);
   const old = loadState({ pcs: [{ slot: 0, parts: { gpu: 9 } }, { slot: 0 }, { slot: 999 }], money: 'x' });
-  assert.equal(old.pcs.length, 1); assert.equal(old.pcs[0].parts.gpu, 4); assert.equal(old.money, 800);
+  assert.equal(old.pcs.length, 1); assert.equal(old.pcs[0].parts.gpu, 4); assert.equal(old.money, 600);
+});
+
+test('ilk sürümün kaydı açılır: kedi gelir, yapılmış görevler atlanır', () => {
+  const v1 = { name: 'Yıldız', money: 4200, day: 9, hour: 15, xp: 40, level: 5, rep: 3.9, price: 55, autoPrice: false, stage: 0,
+    pcs: [0, 1, 2, 3, 4].map(slot => ({ slot, parts: { ...zero(), gpu: 2 }, fault: null })),
+    looks: { floor: 'lamine', wall: 'krem', desk: 'eski', light: 'floresan' }, owned: { floor: ['eski', 'lamine'], wall: ['eski', 'krem'], desk: ['eski'], light: ['floresan'] },
+    decor: ['bitki'], infra: { net: 1, ac: 0, jenerator: 0, guvenlik: 0 }, equip: ['semaver', 'dolap'], stock: { cay: 5 }, staff: { kasiyer: 1 }, skills: { hiz: 1, temizlik: 0, tamir: 0, dil: 0 },
+    quest: 12, stats: { served: 80, cleaned: 60, upgrades: 9, delivered: 20, repaired: 5, looks: 2, caught: 1, earned: 9000 }, dirt: [], reviews: [], history: [], set: { sound: false, music: true, shadows: true, speed: 2 } };
+  const s = loadState(JSON.parse(JSON.stringify(v1)));
+  assert.equal(s.money, 4200); assert.equal(s.pcs.length, 5); assert.equal(s.looks.place, 'mahalle'); assert.equal(s.set.sound, false); assert.ok(s.cat);
+  const g = new Game(s); assert.equal(g.quest.stat, 'coins'); run(g, 30); assert.ok(Number.isFinite(g.fame));
 });
 
 test('özet ekranında kapanan oyun giderleri iki kez kesmez', () => {
-  const g = new Game(); run(g, 400, bot); assert.equal(g.phase, 'summary');
-  const h = new Game(loadState(JSON.parse(JSON.stringify(g)))); assert.equal(h.s.day, 2); assert.equal(h.s.hour, D.OPEN_HOUR); assert.equal(h.s.money, g.s.money);
+  const g = new Game(); playDay(g); assert.equal(g.phase, 'summary');
+  const h = new Game(loadState(JSON.parse(JSON.stringify(g)))); assert.equal(h.s.day, 2); assert.equal(h.s.hour, D.OPEN_HOUR);
+  assert.ok(h.s.money <= g.s.money && h.s.money > g.s.money - 150, 'yalnızca otomatik stok alınabilir');
 });
 
 test('para yetmeyince alım olmaz, seviye kilidi çalışır', () => {
-  const g = new Game(); g.s.money = 10;
+  const g = quiet({ money: 10 });
   assert.equal(g.buyPC(), false); assert.equal(g.upgrade(g.s.pcs[0], 'gpu', 1), false); assert.equal(g.s.money, 10);
-  g.s.money = 1e6; assert.equal(g.upgrade(g.s.pcs[0], 'gpu', 4), false); assert.equal(g.hire('teknisyen'), false);
+  g.s.money = 1e6; assert.equal(g.upgrade(g.s.pcs[0], 'gpu', 4), false); assert.equal(g.hire('teknisyen'), false); assert.equal(g.buyRide('hover'), false);
 });
 
-test('daha iyi parça daha çok FPS verir, darboğaz sınırlar', () => {
-  const g = new Game(), p = g.s.pcs[0]; const a = g.fps(p, 'futbol'); p.parts.gpu = 4; const b = g.fps(p, 'futbol'); p.parts.cpu = 4; p.parts.ram = 2; const c = g.fps(p, 'futbol');
+test('daha iyi parça daha çok FPS verir, darboğaz sınırlar, öneri işe yarar', () => {
+  const g = quiet(), p = g.s.pcs[0], a = g.fps(p, 'futbol'); p.parts.gpu = 4; const b = g.fps(p, 'futbol'); p.parts.cpu = 4; p.parts.ram = 2; const c = g.fps(p, 'futbol');
   assert.ok(a < b && b < c); p.parts.cpu = 0; assert.equal(g.bottleneck(p), 'cpu');
+  const q = g.s.pcs[1], u = g.bestUpgrade(q); assert.ok(u && u.cost > 0); g.s.money = 1e6; const v = g.pcValue(q); g.upgrade(q, u.key, u.tier); assert.ok(g.pcValue(q) >= v);
+});
+
+test('parça setini tamamlayan masa daha pahalıya oturtur', () => {
+  const g = quiet({ money: 1e5 }), p = g.s.pcs[0]; assert.equal(g.setTier(p), 0); assert.ok(g.upgradeSet(p)); assert.equal(g.setTier(p), 1);
+  assert.equal(g.setPlan(p).locked, true); assert.equal(g.upgradeSet(p), false);
 });
 
 test('kir temizliği düşürür, temizlenince düzelir', () => {
-  const g = new Game(); const a = g.cleanliness; const d = g.addDirt('spill', -1, -3.2); assert.ok(g.cleanliness < a); g.clean(d); assert.equal(g.cleanliness, a);
+  const g = quiet(), a = g.cleanliness, d = g.addDirt('spill', -1, -3.2); assert.ok(g.cleanliness < a); g.clean(d); assert.equal(g.cleanliness, a);
 });
 
-test('bütün olaylar çözülebiliyor', () => {
-  for (const ev of Object.keys(D.EVENTS)) { const g = new Game(); g.startEvent(ev); run(g, 60, bot); assert.notEqual(g.eventActive, ev, ev); assert.ok(!g.customers.some(c => c.special && !['leave', 'dash'].includes(c.state)), ev); }
+test('kombo sayılır, süresi dolunca biter; coşku dolunca Çılgın Saat açılır', () => {
+  const g = quiet(); g.s.stats.cleaned = 0;
+  for (let i = 0; i < 6; i++) g.clean(g.addDirt('can', -1, -3.2), g.player);
+  assert.equal(g.combo, 6); assert.equal(g.s.stats.bestCombo, 6); run(g, 8); assert.equal(g.combo, 0);
+  assert.equal(g.startFever(), false); g.s.hype = 100; assert.equal(g.startFever(), true);
+  const m = g.s.money; g.gain(10, 'masa'); assert.equal(g.s.money, m + 20); run(g, D.FEVER_T + .2); assert.equal(g.fever, 0); assert.equal(g.s.hype, 0);
 });
 
-test('denge: bot 40 gün oynar', () => {
-  for (let k = 0; k < 2; k++) {
-    const g = new Game(); const log = [];
-    for (let d = 1; d <= 40; d++) {
-      let n = 0; shop(g); run(g, 600, () => { bot(g); if (++n % 400 === 0) shop(g); });
-      assert.equal(g.phase, 'summary', 'gün bitmedi');
-      const r = g.dayStats.ratings;
-      log.push(`gün ${d} para ${g.s.money} net ${g.s.history.at(-1).net} sv ${g.s.level} pc ${g.s.pcs.length} ün ${g.s.rep.toFixed(1)} ort ${(r.reduce((a, b) => a + b, 0) / r.length || 0).toFixed(1)} müşteri ${g.dayStats.served}/${g.dayStats.lost} temiz ${g.cleanliness} fiyat ${g.s.price} görev ${g.s.quest}`);
-      g.beginDay();
-    }
-    if (process.env.LOG) console.log(log.join('\n'));
-    assert.ok(g.s.level >= 5); assert.ok(g.s.pcs.length >= 6);
+test('tek seferde birden çok sipariş taşınır', () => {
+  const g = quiet(), [a, b] = seated(g, 2); g.ask(a, 'order'); g.ask(b, 'order'); g.command('deliver', a);
+  let trays = 0; g.on = (k, d) => { if (k === 'load') trays = Math.max(trays, d.w.tray.length); };
+  for (let i = 0; i < 300 && g.s.stats.delivered < 2; i++) g.update(.05); assert.equal(trays, 2); assert.equal(g.s.stats.delivered, 2);
+});
+
+test('müşteri istekleri: gaz ver, süre uzat, uyandır', () => {
+  const g = quiet(), [a, b, c] = seated(g, 3); g.ask(a, 'gaz'); g.ask(b, 'sure'); g.ask(c, 'uyku');
+  g.tapNeed(a); g.tapNeed(a); assert.ok(a.need); g.tapNeed(a); assert.equal(a.need, null); assert.equal(g.s.stats.cheers, 1); assert.ok(g.coins.length);
+  g.tapNeed(b); assert.ok(b.extended && b.stayH > b.playedH); assert.ok(g.command('wake', c)); run(g, 5); assert.equal(c.need, null); assert.equal(c.state, 'play');
+});
+
+test('mini oyun puanı onarımı etkiler, mini oyun kapalıyken de onarılır', async () => {
+  for (const on of [true, false]) {
+    const g = quiet(); g.s.set.mini = on; let asked = 0; g.mini = async () => { asked++; return 1; };
+    g.breakPC(g.s.pcs[0], 'virus'); g.command('repair', g.s.pcs[0]);
+    for (let i = 0; i < 300 && g.s.pcs[0].fault; i++) { g.update(.05); await null; await null; }
+    assert.equal(g.s.pcs[0].fault, null); assert.equal(asked, on ? 1 : 0); assert.equal(g.s.stats.perfect, on ? 1 : 0); assert.equal(g.player.busy, false);
   }
+});
+
+test('joystick ile üstünden geçilen kir temizlenir', () => {
+  const g = quiet(); Object.assign(g.player, { x: -.2, z: -2 }); g.addDirt('can', -.2, -3); g.joy = { x: 0, z: -1, m: .5 }; run(g, 1.2); assert.equal(g.dirt.length, 0);
+});
+
+test('günün üç hedefi bitince sürpriz kutu iner', () => {
+  const g = quiet(); g.s.goals = [{ k: 'cleaned', n: 1, have: 0 }, { k: 'coins', n: 1, have: 0 }, { k: 'combo', n: 1, have: 0 }];
+  g.clean(g.addDirt('can', -1, -3.2), g.player); g.dropCoins(-1, -3.2, 5); g.collect(g.coins[0], g.player);
+  assert.ok(g.s.goals.every(q => q.have >= q.n)); assert.equal(g.boxes.length, 1); const r = g.openBox(g.boxes[0]); assert.ok(r.title); assert.equal(g.boxes.length, 0);
+});
+
+test('bütün kartlar bir günü sorunsuz çalıştırır', () => {
+  for (const k of Object.keys(D.CARDS)) {
+    const g = new Game(); g.s.day = 4; g.adoptCat(); g.beginDay(); assert.equal(g.offer.length, 3); g.offer = [k]; assert.ok(g.pickCard(k)); assert.equal(g.s.card, k);
+    playDay(g); assert.equal(g.phase, 'summary', k); g.beginDay(); assert.equal(g.s.card, null);
+  }
+});
+
+test('bütün olaylar bitiyor, geride kahraman kalmıyor', () => {
+  for (const ev of [...Object.keys(D.EVENTS), 'final']) for (const play of [true, false]) {
+    const g = new Game(); g.s.day = 6; g.s.level = 5; g.s.plan = []; g.adoptCat(); run(g, 25, play ? null : x => { if (x.canServe()) x.command('serve', null); });
+    for (let i = 0; i < 40 && !g.startEvent(ev); i++) run(g, 1, x => { if (x.canServe()) x.command('serve', null); });
+    let t = 0; const limit = 75; g.spawnT = 1e9; if (play) playDayPart(g, limit); else while (t < limit && g.phase !== 'summary') { g.update(.05); t += .05; }
+    assert.notEqual(g.eventActive, ev, ev + (play ? ' oynanınca' : ' izlenince')); assert.ok(!g.customers.some(c => c.special && !['leave', 'dash', 'play', 'toSeat', 'vip'].includes(c.state)), ev);
+  }
+});
+function playDayPart(g, sec) { let n = 0; const end = {}; try { playDay(g, .6, () => { if ((n += .05) > sec) throw end; }); } catch (e) { if (e !== end) throw e; } }
+
+test('günler birbirine benzemez: bütün olaylar görülmeden aynısı tekrar etmez', () => {
+  const g = new Game(), seen = [];
+  g.on = (k, d) => { if (k === 'event' && !['kedi', 'final'].includes(d.type)) seen.push(d.type); };
+  for (let d = 1; d <= 9; d++) { if (g.offer) g.pickCard(g.offer.find(k => k !== 'fare') || g.offer[0]); playDay(g, .7); shop(g); g.beginDay(); }
+  assert.ok(new Set(seen).size >= 9, [...new Set(seen)].join());
+});
+
+test('tempo ve denge: bot 25 gün oynar', () => {
+  const g = new Game(), log = []; let idle = 0, time = 0;
+  for (let d = 1; d <= 25; d++) {
+    if (g.offer) g.pickCard(g.offer[0]); let n = 0, best = 0; g.on = (k, x) => { if (k === 'combo') { n++; best = Math.max(best, x.n); } };
+    const r = playDay(g, .9, (x, t) => { if (Math.abs(t % 30) < .05) shop(x); }); assert.equal(g.phase, 'summary', 'gün bitmedi'); if (d < 4) { idle += r.idle; time += r.t; }
+    const l = g.dayStats.ratings;
+    log.push(`gün ${d} boş %${Math.round(r.idle / r.t * 100)} iş/dk ${Math.round(n / r.t * 60)} kombo ${best} para ${g.s.money} net ${g.s.history.at(-1).net} sv ${g.s.level} pc ${g.s.pcs.length} ün ${g.s.rep.toFixed(1)} ort ${(l.reduce((a, b) => a + b, 0) / l.length || 0).toFixed(1)} müşteri ${g.dayStats.served}/${g.dayStats.lost} fiyat ${g.s.price} sıra ${g.rank} görev ${g.s.quest}`);
+    shop(g); g.beginDay();
+  }
+  if (process.env.LOG) console.log(log.join('\n'));
+  assert.ok(idle / time < .2, 'ilk günlerde oyuncu boş bekliyor'); assert.ok(g.s.level >= 8 && g.s.level <= 20, 'seviye ' + g.s.level); assert.ok(g.s.pcs.length >= 12);
 });
