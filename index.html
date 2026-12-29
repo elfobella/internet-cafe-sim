@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>İnternet Kafe Simülasyonu</title>
+<meta name="claude:search" content="İnternet kafe işletme oyunu: telefonda oynanan 3 boyutlu, Türkçe bir simülasyon. Müşterilere masa açılır, yerler temizlenir, ekran kartı, işlemci, klavye, mouse gibi parçalar yükseltilir, dükkânın zemini, duvarları ve semti değiştirilir, çalışan alınır. Mini oyunlar, kombo, düğün konvoyu, UFO, kızgın anne ve dükkân kedisi vardır. Internet Cafe Simulator tarzı bir işletme oyunu.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#f0432e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="İnternet Kafe">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+</head>
+<body>
+<canvas id="c" aria-label="İnternet kafenin üç boyutlu görünümü"></canvas>
+<div id="fev" hidden></div>
+<div id="bub"></div>
+<div id="fx" aria-hidden="true"></div>
+<div id="joy" hidden><i></i></div>
+<header id="hud" hidden>
+  <div class="row">
+    <button id="lvl" data-act="lvl" aria-label="Seviye"><b></b></button>
+    <div id="money"></div>
+    <div id="clock"><b></b><i><u></u></i></div>
+    <button id="gear" data-act="menu" aria-label="Ayarlar"></button>
+  </div>
+  <div class="row lo">
+    <div id="day"></div>
+    <div id="rep" title="Ün"></div>
+    <div id="cln" title="Temizlik"></div>
+    <button id="goals" data-act="goals" aria-label="Bugünün hedefleri"></button>
+  </div>
+  <button id="quest" data-act="quest"></button>
+</header>
+<button id="banner" data-act="peek" hidden></button>
+<div id="combo" hidden><b></b><span></span><i><u></u></i></div>
+<div id="splash" role="status"></div>
+<div id="side" hidden>
+  <button data-act="speed" id="speed" aria-label="Oyun hızı"></button>
+  <button data-act="zoom" id="zoom" aria-label="Kamera uzaklığı"></button>
+</div>
+<button id="hype" data-act="fever" hidden></button>
+<nav id="nav" hidden></nav>
+<section id="sheet" aria-label="Mağaza"><div id="head"></div><div id="sub"></div><div id="body"></div></section>
+<div id="modal" hidden></div>
+<div id="mini" hidden></div>
+<div id="toasts" role="status"></div>
+<div id="load"><b>İnternet Kafe</b><span>Bilgisayarlar açılıyor</span></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
