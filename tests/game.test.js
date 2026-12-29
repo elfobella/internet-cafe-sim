@@ -50,6 +50,7 @@ test('ilk sürümün kaydı açılır: kedi gelir, yapılmış görevler atlanı
   const s = loadState(JSON.parse(JSON.stringify(v1)));
   assert.equal(s.money, 4200); assert.equal(s.pcs.length, 5); assert.equal(s.looks.place, 'mahalle'); assert.equal(s.set.sound, false); assert.ok(s.cat);
   const g = new Game(s); assert.equal(g.quest.stat, 'coins'); run(g, 30); assert.ok(Number.isFinite(g.fame));
+  assert.equal(s.news, 1); assert.equal(newState().news, 0); s.news = 0; assert.equal(loadState(JSON.parse(JSON.stringify(g))).news, 0, 'yenilik ekranı yalnızca bir kez');
 });
 
 test('özet ekranında kapanan oyun giderleri iki kez kesmez', () => {

@@ -3,7 +3,7 @@ import * as D from './data.js';
 import { FRIENDS, CALLS, QUIZ } from './story.js';
 import { pick, rnd, shuffle, clamp, DOOR } from './util.js';
 
-const NAME = { elif: 'Elif', murat: 'Murat', nine: 'Bir nine' }, RING_T = 17, RADIO = 3;
+const NAME = { elif: 'Elif', murat: 'Murat', nine: 'Bir nine', gizli: 'Sıradan bir müşteri' }, RING_T = 17, RADIO = 3;
 export const bond = (s, id) => clamp(s.friends[id]?.ch | 0, 0, FRIENDS[id].ch.length);
 export const perk = (s, id) => bond(s, id) >= FRIENDS[id].ch.length;
 export const fill = (s, t) => t.replace(/\{(\w+)\}/g, (_, k) => s.story[k] || 'Oyun');
@@ -53,7 +53,7 @@ export function pickUp(g) {
   if (p.id === 'radyo') return radio(g, shuffle(QUIZ).slice(0, RADIO), 0);
   const C = CALLS[p.id]; open(g, { kind: 'telefon', id: p.id, who: C.who, name: C.name, say: C.say, a: C.a[0], b: C.b[0] });
 }
-const radio = (g, qs, n) => open(g, { kind: 'radyo', qs, n, who: 'yayinci', name: `Radyo yarışması, soru ${n + 1}/${RADIO}`, say: (n ? '' : 'Canlı yayındasın! Üç soru, üçünde de ödül büyüyor. ') + qs[n][0], a: qs[n][1], b: qs[n][2] });
+const radio = (g, qs, n) => open(g, { kind: 'radyo', qs, n, who: 'yayinci', name: `Radyo, soru ${n + 1}/${RADIO}`, say: (n ? '' : 'Canlı yayındasın! Üç soru, üçünde de ödül büyüyor. ') + qs[n][0], a: qs[n][1], b: qs[n][2] });
 
 // ---------- seçimler ----------
 function open(g, d) { g.dialog = d; g.emit('dialog', d); return d; }

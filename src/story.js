@@ -84,7 +84,7 @@ export const FRIENDS = {
     gift: { name: 'Kral Nuri’nin tacı', text: 'Bütün bilgisayar parçaları %10 ucuz.', icon: 'gift:nuri' },
     bye: ['Teftişe geldim. Yani çaya', 'Emeklilik zor, bana bir masa aç'],
     ch: [
-      { say: 'Ben sıradan bir müşteriyim. Kesinlikle rakip kafe sahibi değilim. Kaç bilgisayarın var?',
+      { who: 'gizli', say: 'Ben sıradan bir müşteriyim. Kesinlikle rakip kafe sahibi değilim. Kaç bilgisayarın var?',
         a: ['Bıyığın düştü', 'Bıyığı cebine koydu, çayını içti, ıslık çalarak çıktı.', { h: 30 }], b: ['Dört yüz tane', 'Defterine yazarken rengi attı. Kral Net o gün erken kapandı.', { cust: ['oyuncu', 3] }] },
       { say: 'Tamam, ben Nuri. Kral Net’in sahibiyim. Çayının sırrı ne, söyle, parası neyse vereyim.',
         a: ['Sır yok, demini bekle', 'Beklemeyi hiç düşünmemiş. Not aldı, teşekkür etti.', { r: .15 }], b: ['Sırrım satılık', '“İçine çay koyuyorum” dedin. Parayı ödedi, bir de alkışladı.', { m: 6 }] },

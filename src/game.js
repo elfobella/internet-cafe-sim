@@ -31,7 +31,7 @@ export function newState() {
     quest: 0, stats: { served: 0, cleaned: 0, upgrades: 0, delivered: 0, repaired: 0, looks: 0, caught: 0, earned: 0, coins: 0, bestCombo: 0, pets: 0, fever: 0, cheers: 0, perfect: 0, star5: 0, mice: 0, boxes: 0, arcade: 0, duels: 0 },
     dirt: [], reviews: [], history: [], tournament: 0, tourCool: 0,
     hype: 0, card: null, goals: [], goalBox: false, plan: null, seen: {}, met: {}, cat: null, cups: 0, arcadeLeft: 3,
-    hats: ['yok'], hat: 'yok', rides: ['yok'], ride: 'yok', friends: {}, story: {}, calls: {}, art: null, bag: [], seasons: {},
+    hats: ['yok'], hat: 'yok', rides: ['yok'], ride: 'yok', friends: {}, story: {}, calls: {}, art: null, bag: [], seasons: {}, news: 0,
     set: { sound: true, music: true, shadows: true, speed: 1, mini: true, haptic: true },
   };
 }
@@ -48,8 +48,8 @@ export function loadState(raw) {
     .map(p => ({ slot: p.slot, fault: p.fault || null, parts: { ...zero, ...p.parts } }));
   for (const p of s.pcs) for (const k of PART_KEYS) p.parts[k] = clamp(p.parts[k] | 0, 0, 4);
   for (const k of ['money', 'xp', 'rep', 'hype']) if (!Number.isFinite(s[k])) s[k] = base[k];
-  if ((raw.v || 1) < 2) { // ilk sürümün kaydı: yeni görev listesine geçir, kediyi eve al
-    s.v = SAVE_VERSION; s.quest = 0; s.cat = { name: 'Enter' }; s.plan = null; s.set.speed = 1;
+  if ((raw.v || 1) < 2) { // ilk sürümün kaydı: yeni görev listesine geçir, kediyi eve al, açılışta yenilikleri bir kez göster
+    s.v = SAVE_VERSION; s.quest = 0; s.cat = { name: 'Enter' }; s.plan = null; s.set.speed = 1; s.news = 1;
     const g = Object.create(Game.prototype); g.s = s; while (g.quest?.done) s.quest++;
   }
   return s;

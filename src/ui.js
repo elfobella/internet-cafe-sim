@@ -9,6 +9,8 @@ import { Mini } from './mini.js';
 import { sfx, vibe } from './audio.js';
 
 export { tl };
+// İlk sürümden gelen oyuncuya bir kez gösterilir
+const NEWS = [['icon:simsek', 'Kombo yap, coşku dolsun'], ['icon:disko', '6 çeşit Çılgın Saat'], ['icon:ufo', '14 çılgın olay'], ['person:cemal', 'Hikâyeli müdavimler'], ['icon:telefon', 'Çalan telefon'], ['monitor:4', '13 mini oyun'], ['icon:palet', 'Posterini kendin çiz'], ['ride:hover', 'Şapkalar ve kaykay'], ['place:uzay', 'Ay’a kadar yeni mekân']];
 const $ = s => document.querySelector(s), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const I = (p, s = 24) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const STAR = 'M12 2.500l2.900 6.100 6.700.900-4.900 4.600 1.200 6.600L12 17.500l-5.900 3.200 1.200-6.600L2.400 9.500l6.700-.9z';
@@ -42,7 +44,7 @@ const ACT = {
   auto() { this.g.s.autoStock = !this.g.s.autoStock; this.draw(); sfx('tap'); }, autoprice() { const s = this.g.s; s.autoPrice = !s.autoPrice; this.g.refreshPrice(); this.draw(); sfx('tap'); },
   hire(k) { return this.g.hire(k); }, train(k) { return this.g.train(k); }, fire(k, _, el, key) { if (!this.confirm(key)) return; this.g.fire(k); return true; }, learn(k) { return this.g.learn(k); }, tour() { return this.g.startTournament(); },
   next() { this.hide(); this.g.beginDay(); this.api.save(); sfx('bell'); this.cards(); }, card(k, _, el) { if (this.picked) return; this.picked = 1; el.parentNode.classList.add('done'); el.classList.add('sel'); sfx('win'); vibe(20); setTimeout(() => { this.picked = 0; this.hide(); this.g.pickCard(k); this.api.save(); }, 620); },
-  start() { this.rename($('#nm').value); this.hide(); this.api.start(); }, resume() { this.hide(); this.api.start(); this.cards(); }, closem() { this.hide(); sfx('tap'); const f = this.after; this.after = null; f?.(); },
+  start() { this.rename($('#nm').value); this.hide(); this.api.start(); }, resume() { this.g.s.news = 0; this.hide(); this.api.start(); this.cards(); }, closem() { this.hide(); sfx('tap'); const f = this.after; this.after = null; f?.(); },
   ans(i) { this.answer(+i); }, art() { this.paint.open(); sfx('tap'); },
   set(k) { const s = this.g.s.set; s[k] = !s[k]; this.api.apply(); this.menu(); sfx('tap'); if (k === 'haptic') vibe(30); },
   copy() { const t = $('#code'); t.value = this.api.exportCode(); t.select(); navigator.clipboard?.writeText(t.value).then(() => this.toast('Kayıt kodu kopyalandı', 'good'), () => this.toast('Kodu seçip elle kopyala')); },
@@ -85,7 +87,7 @@ export class UI {
   priceHint() { const f = this.g.fairPrice, r = this.g.s.price / f; return `Bu dükkânın piyasası ${tl(f)}. ` + (r > 1.35 ? 'Çok pahalı, müşteri kaçar.' : r > 1.1 ? 'Biraz pahalı, puanlar düşer.' : r < .75 ? 'Çok ucuz, para kaybediyorsun.' : 'Müşteriler bu fiyatı makul buluyor.'); }
 
   // ---------- pencereler ----------
-  modal(h, cls = '') { this.close(); const m = $('#modal'); m.innerHTML = `<div class="box ${cls}">${h}</div>`; m.hidden = false; m.scrollTop = 0; }
+  modal(h, cls = '') { this.close(); const m = $('#modal'); m.innerHTML = `<div class="box ${cls}">${h}</div>`; const b = m.querySelector('.sign~main>.btn.big:last-child'); if (b) { const f = document.createElement('div'); f.className = 'ft'; b.replaceWith(f); f.append(b); } m.hidden = false; m.scrollTop = 0; }
   hide() { clearInterval(this.typeI); $('#modal').hidden = true; $('#modal').innerHTML = ''; this.arm = null; }
   // Başka pencere açıkken gelenler sıraya girer
   later(fn) { this.wait.push(fn); }
@@ -94,7 +96,7 @@ export class UI {
   intro(first) {
     const s = this.g.s, t = k => `<img src="${this.src(k)}" alt="">`, li = (k, x) => `<li>${t(k)}<span>${x}</span></li>`;
     this.modal(first ? `${this.head('İnternet Kafe', 'Üç hurda bilgisayar, bir semaver, bir de sen.')}<main><ul>${li('person:player', 'Parmağını sürükle, koş. Yanından geçtiğin iş kendiliğinden yapılır.')}${li('icon:simsek', 'İşleri peş peşe yap, kombo büyüsün, coşku barı dolsun.')}${li('icon:disko', 'Bar dolunca Çılgın Saat’i başlat: her şey iki kat para.')}</ul><label>Kafenin adı<input type="text" id="nm" maxlength="26" value="${esc(s.name)}"></label><button class="btn big" data-act="start">Dükkânı aç</button></main>`
-      : `${this.head(esc(s.name), `Gün ${s.day}, ${tl(s.money)}`)}<main><div class="hero">${t('person:player')}${t('cat')}</div><button class="btn big" data-act="resume">Devam et</button></main>`);
+      : `${this.head(esc(s.name), `Gün ${s.day}, ${tl(s.money)}`)}<main>${s.news ? `<h3>Neler yeni</h3><div class="unl">${NEWS.map(([k, n], i) => `<div style="animation-delay:${.1 + i * .05}s">${t(k)}${n}</div>`).join('')}</div>` : `<div class="hero">${t('person:player')}${t('cat')}</div>`}<button class="btn big" data-act="resume">Devam et</button></main>`);
   }
   cards() {
     if (!this.g.offer) return; this.picked = 0;
