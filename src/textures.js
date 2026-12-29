@@ -201,3 +201,5 @@ export function floorShade(x0, x1, z0, rects, pools) {
 
 let softT; // yumuşak yuvarlak leke: gölge, ışık havuzu, kar
 export const soft = () => softT ||= (() => { const [c, x] = cv(64, 64), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.5, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+// Sahne ışığı lekesi: rengi de saydamlığıyla birlikte söner (önceden çarpılmış), böylece zemini hem karartıp hem boyar
+let glowT; export const glow = () => glowT ||= (() => { const [c, x] = cv(64, 64), g = x.createRadialGradient(32, 32, 1, 32, 32, 32); for (const [k, a] of [[0, 1], [.3, .62], [.6, .2], [.85, .03], [1, 0]]) g.addColorStop(k, `rgba(255,255,255,${a})`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.premultiplyAlpha = true; return t; })();

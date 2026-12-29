@@ -10,7 +10,7 @@ import { PHONE } from './util.js';
 
 const W = '#fbf8f0', INK = '#2b2330', YEL = '#ffc61a', O = new THREE.Object3D(), C = new THREE.Color(), lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
 // Çılgın Saat renkleri: yerdeki ışıklar ve odanın rengi
-const SPOT = { disko: i => [i / 26 * 3 % 1, 1, .55], kafa: i => [i / 26 * 5 % 1, 1, .6], halay: i => [[0, .12, .04][i % 3], 1, .55], uzay: i => [.58 + (i % 5) * .06, 1, .62], retro: i => [i % 2 ? .38 : .88, 1, .55], kopuk: i => [i % 2 ? .52 : .9, .9, .7] };
+const SPOT = { disko: i => [i / 26 * 3 % 1, 1, .55], kafa: i => [i / 26 * 5 % 1, 1, .5], halay: i => [[0, .12, .04][i % 3], 1, .55], uzay: i => [.56 + (i % 5) * .07, 1, .46], retro: i => [i % 2 ? .38 : .88, 1, .55], kopuk: i => [i % 2 ? .53 : .9, 1, .52] };
 const HUE = { disko: t => t * .35 % 1, kafa: t => t * .22 % 1, halay: t => .04 + Math.sin(t * 7) * .04, uzay: t => .68 + Math.sin(t * .8) * .08, retro: t => Math.floor(t * 2) % 2 ? .4 : .86, kopuk: t => .7 + Math.sin(t * 1.4) * .2 };
 export const SHELF = { z: -4.5, y: [1.12, 1.62] };
 
@@ -98,7 +98,7 @@ export class Extras {
       this.fm.forEach((f, i) => { const X = clamp(cx + f[0], STAGES[g.s.stage].xMin + .3, X_MAX - .3), q = f[2] * dk * (1 + Math.sin(t * 2 + f[3]) * .12); O.position.set(X, q * .35, Math.min(-.5, cz + f[1])); O.rotation.set(0, 0, 0); O.scale.set(q, q * .8, q); O.updateMatrix(); this.foam.setMatrixAt(i, O.matrix); }); this.foam.instanceMatrix.needsUpdate = true;
       if (on && Math.random() < dt * 16) v.fx.burst('bubble', cx + rnd(-4, 4), rnd(.2, 1), cz + rnd(-5, 4), 1);
     } else if (on && Math.random() < dt * 9 && id !== 'uzay') v.fx.burst('confetti', cx + rnd(-3, 3), 3, cz + rnd(-3.5, 3.5), 1, { up: .1 });
-    v.spots.material.opacity = .6 * dk; v.spots.count = 26; const w = id === 'retro' ? Math.floor(t * 3) / 3 : t;
+    v.spots.material.opacity = .7 * dk; v.spots.material.color.setScalar(.85 * dk); v.spots.count = 26; const w = id === 'retro' ? Math.floor(t * 3) / 3 : t;
     for (let i = 0; i < 26; i++) { const a = i * 2.4 + w * (i % 2 ? .7 : -.55), r = .8 + (i * .77) % 4.4; O.position.set(cx + Math.cos(a) * r, .034, cz + Math.sin(a) * r * 1.25); O.rotation.set(0, 0, 0); O.scale.setScalar(.9 + (i % 4) * .28); O.updateMatrix(); v.spots.setMatrixAt(i, O.matrix); } v.spots.instanceMatrix.needsUpdate = true;
   }
   hue(t) { return (HUE[this.g.feverKind] || HUE.disko)(t); }
