@@ -8,13 +8,15 @@ import { Chars } from './chars.js';
 import { Street, ufo, vehicle } from './street.js';
 import { Thumbs } from './thumbs.js';
 import { DESKS, STAGES, X_MAX, GAMES } from './data.js';
-import { SERVE, FUSE, MODEM, DOOR, STATION } from './util.js';
+import { SERVE, FUSE, MODEM, DOOR, PHONE } from './util.js';
+import { Extras, SHELF } from './extras.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * Math.max(0, dt))), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const V = new THREE.Vector3(), O = new THREE.Object3D(), C1 = new THREE.Color(), C2 = new THREE.Color();
 const INK = '#2b2330', W = '#fbf8f0', RED = '#f0432e', YEL = '#ffc61a', LAMPS = [-2, -5.4, -8.6, -11.8];
 const LIGHT = { floresan: ['#f2fff6', 1.2], sicak: ['#ffe4ba', 1.36], serit: ['#fff0d6', 1.36], rgb: ['#f3ecff', 1.38] };
 export const ZOOMS = [13, 19.5, 26];
+const LOW = .36;
 
 // Aynı satırdaki masalar tek geometride toplanır
 function mergeGeos(gs, scr) {
@@ -40,7 +42,7 @@ export class View {
     this.t = 0; this.fx = new Fx(this.scene, this.mats); this.chars = new Chars(this); this.thumbs = new Thumbs(this); this.stations = new Map(); this.rows = new Map(); this.shots = [];
     this.signT = T.signTex(game.s.name); this.neonT = T.signTex(game.s.name, true); this.postT = T.posters();
     this.shell = new THREE.Group(); this.decor = new THREE.Group(); this.pcs = new THREE.Group(); this.scene.add(this.shell, this.decor, this.pcs); this.street = new Street(this);
-    this.buildDirt(); this.buildMarks(); this.buildProps(); this.buildWeather(); this.rebuildAll(); this.resize();
+    this.buildDirt(); this.buildMarks(); this.buildProps(); this.buildWeather(); this.extras = new Extras(this); this.rebuildAll(); this.resize();
   }
   clear(g) { g.traverse(o => { if (o.geometry && !o.userData.keep) o.geometry.dispose(); if (o.userData.own) { if (!o.userData.map) o.material.map?.dispose(); o.material.dispose(); } }); g.clear(); }
   rebuildAll() { this.street.build(this.g.s.looks.place); this.buildShell(); this.buildDecor(); this.buildPCs(); }
@@ -52,7 +54,7 @@ export class View {
   buildShell() {
     this.clear(this.shell); const s = this.g.s, st = STAGES[s.stage], WD = X_MAX - st.xMin, L = -st.zMin, H = 2.45, L0 = s.looks, tone = { eski: '#e7d3ac', krem: '#ffe2b0', tugla: '#d98a6a', petrol: '#1aa093', akustik: '#8f86b0', devre: '#4a4fa0' }[L0.wall];
     const ft = T.surface('floor', L0.floor), f = new THREE.PlaneGeometry(WD, L), uv = f.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * WD / 2, uv.getY(i) * L / 2);
-    this.floorMat?.dispose(); this.floorMat = toon({ map: ft }, { rim: 0, gloss: 0 }); if (L0.floor === 'neon') { this.floorMat.emissiveMap = ft; this.floorMat.emissive.set('#fff'); this.floorMat.emissiveIntensity = .55; }
+    this.floorMat?.dispose(); this.floorMat = toon({ map: ft }, { rim: 0, gloss: 0 }); if (L0.floor === 'neon') { this.floorMat.emissiveMap = ft; this.floorMat.emissive.set('#fff'); this.floorMat.emissiveIntensity = .3; }
     const fm = new THREE.Mesh(f, this.floorMat); fm.rotation.x = -Math.PI / 2; fm.position.set((X_MAX + st.xMin) / 2, .012, -L / 2); fm.receiveShadow = true; this.shell.add(fm);
     const wt = T.surface('wall', L0.wall); this.wallMat?.dispose(); this.wallMat = toon({ map: wt }, { rim: 0, gloss: 0 }); if (L0.wall === 'devre') { this.wallMat.emissiveMap = wt; this.wallMat.emissive.set('#fff'); this.wallMat.emissiveIntensity = .6; }
     this.walls = [];
@@ -77,7 +79,7 @@ export class View {
     this.shell.add(k.build(this.mats, { cast: false })); this.shell.add(this.plane(4.66, .82, this.signT, 1.35, .806, .228, -.62, 0, { keep: 1 }));
     this.openT ||= [T.label('AÇIK', '#1c9a4e', '#fff', 512, 128), T.label('KAPALI', '#e5341f', '#fff', 512, 128)]; this.openM = this.plane(.88, .22, this.openT[0], -2.2, 2.0, .155, 0, 0, { keep: 1 }); this.shell.add(this.openM);
     this.priceM = this.plane(.5, .68, this.priceT ||= (() => { const c = document.createElement('canvas'); c.width = 192; c.height = 256; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })(), -.35 + .015, .44, 1.05 + .125, -.2, -.12, { keep: 1 }); this.shell.add(this.priceM); this.pv = null;
-    this.buildLots(s.stage); this.wallProps(); this.phaseT = null;
+    this.buildLots(s.stage); this.wallProps(); this.extras.build(); this.phaseT = null;
   }
   // Tahtaya güncel saat ücreti yazılır
   priceBoard() { const p = this.g.s.price; if (this.pv === p) return; this.pv = p; const c = this.priceT.image, x = c.getContext('2d'); x.fillStyle = '#2f4a40'; x.fillRect(0, 0, 192, 256); x.textAlign = 'center'; x.fillStyle = '#ffe9a0'; x.font = '400 42px "Paytone One",sans-serif'; x.fillText('SAATİ', 96, 66); x.fillStyle = '#fff'; x.font = `400 ${p > 99 ? 72 : 84}px "Paytone One",sans-serif`; x.fillText('₺' + p, 96, 158); x.font = '400 30px "Paytone One",sans-serif'; x.fillStyle = '#ffb0a0'; x.fillText('ÇAY VAR', 96, 220); this.priceT.needsUpdate = true; }
@@ -91,7 +93,7 @@ export class View {
   }
   wallProps() { // duvara asılanlar: duvar gizlenince birlikte gizlenir
     const s = this.g.s, st = STAGES[s.stage], WD = X_MAX - st.xMin, L = -st.zMin, has = d => s.decor.includes(d), kit = () => new Kit({ ol: .014, min: .06 }), put = (w, k) => { const o = k.build(this.mats, { cast: false, receive: false }); w.full.add(o); return o; };
-    if (has('poster')) { const add = (w, x, i) => { const k = kit(); k.box(1.0, 1.3, .03, W, x, 1.42, .02, { b: .01 }); put(w, k); const m = this.plane(.9, 1.2, this.postT, x, 1.42, .04, 0, 0, { keep: 1 }), u = m.geometry.attributes.uv; for (let j = 0; j < 4; j++) u.setX(j, (u.getX(j) + i) / 4); w.full.add(m); }; add(this.wLeft, L / 2 - 4.6, 0); add(this.wLeft, L / 2 - 6.4, 1); add(this.wLeft, L / 2 - 8.3, 3); add(this.wBack, -WD / 2 + .8, 2); if (!has('neon')) add(this.wBack, WD / 2 - .8, 1); }
+    if (has('poster')) { const add = (w, x, i) => { const k = kit(); k.box(1.0, 1.3, .03, W, x, 1.42, .02, { b: .01 }); put(w, k); const m = this.plane(.9, 1.2, this.postT, x, 1.42, .04, 0, 0, { keep: 1 }), u = m.geometry.attributes.uv; for (let j = 0; j < 4; j++) u.setX(j, (u.getX(j) + i) / 4); w.full.add(m); }; add(this.wLeft, L / 2 - 4.6, 0); if (L > 12) add(this.wLeft, L / 2 - 6.4, 1); /* küçük dükkânda burada oyuncunun çerçevesi durur */ add(this.wLeft, L / 2 - 8.3, 3); add(this.wBack, -WD / 2 + .8, 2); if (!has('neon')) add(this.wBack, WD / 2 - .8, 1); }
     if (has('neon')) { const w = Math.min(5, WD - 2); this.wBack.full.add(this.plane(w, w / 4, this.neonT, 0, 1.6, .05, 0, 0, { keep: 1, tr: 1 })); }
     else { const k = kit(); k.box(1.75, .5, .04, W, 0, 1.62, .02, { b: .015 }); put(this.wBack, k); this.wBack.full.add(this.plane(1.65, .41, this.noT ||= T.label('VERESİYE YOKTUR', W, '#c4281a', 512, 128), 0, 1.62, .045, 0, 0, { keep: 1 })); }
     if (has('tv')) { const k = kit(); k.box(1.7, 1.0, .09, INK, 0, 1.66, .05, { b: .03 }); k.tag = 'tv'; k.screen(1.58, .88, 0, 1.66, .1); const o = put(this.wLeft, k); o.position.x = L / 2 - 2.4; const g = o.children.find(m => m.name === 'scr').geometry; this.setUV(g, () => GAMES.futbol.cell, 0); this.tvGeo = g; } else this.tvGeo = null;
@@ -117,7 +119,7 @@ export class View {
     this.decor.add(k.build(this.mats, { cast: false })); this.tint = LIGHT[s.looks.light]; this.buildShade();
   }
   buildShade() { // eşya gölgeleri ve ışık havuzları tek dokuda
-    const s = this.g.s, st = STAGES[s.stage], X = st.xMin, Z = st.zMin, r = [[1.2, 1.95, -3.25, -.65], [3.4, 4, -3.05, -.95]], p = [], li = s.looks.light, dark = ['neon', 'mermer', 'hali'].includes(s.looks.floor) ? 1.25 : 1;
+    const s = this.g.s, st = STAGES[s.stage], X = st.xMin, Z = st.zMin, r = [[1.2, 1.95, -3.25, -.65], [3.4, 4, -3.05, -.95]], p = [], li = s.looks.light, dark = s.looks.floor === 'neon' ? 1.15 : 1;
     for (const c of s.pcs) { const d = DESKS[c.slot]; r.push([d.x - .7, d.x + .7, d.z - .34, d.z + .33, .55 * dark], [d.x - .26, d.x + .26, d.z + .46, d.z + .98, .45 * dark]); }
     if (s.equip.includes('dolap')) r.push([3.4, 4, -.9, -.2]); if (s.decor.includes('atari')) r.push([X, X + .7, -1.35, -.75]); if (s.decor.includes('sebil')) r.push([X + .1, X + .5, -2.7, -2.3]); if (s.decor.includes('kupa')) r.push([.2, 1.2, Z, Z + .4]); if (s.decor.includes('akvaryum')) r.push([-1.6, -.4, Z, Z + .5]);
     if (li === 'sicak') for (const z of LAMPS) if (z > Z) for (const x of [-2.4, 2.1, -7]) if (x > X) p.push([x, z, 2.1, 'rgba(255,214,120,.42)']);
@@ -196,7 +198,7 @@ export class View {
     for (const p of [...this.shots]) { p.t += dt * 2.3; const u = Math.min(1, p.t); p.o.visible = true; p.o.position.set(lerp(p.a.x, p.b.x, u), 1.0 + Math.sin(u * Math.PI) * .5, lerp(p.a.z, p.b.z, u)); p.o.rotation.set(p.t * 14, 0, p.t * 9); if (u >= 1) { fx.burst('star', p.b.x, 1.1, p.b.z, 8); this.rig.shake = .5; this.scene.remove(p.o); this.clear(p.o); this.shots.splice(this.shots.indexOf(p), 1); } }
     this.stage(dt);
   }
-  stage(dt) { // olay sahneleri: düğün konvoyu, UFO, disko
+  stage(dt) { // olay sahneleri: düğün konvoyu, UFO, Çılgın Saat
     const g = this.g, t = this.t, e = g.ev, fx = this.fx;
     if (e?.type === 'konvoy') {
       this.convoy ||= [['gelin', RED], ['araba', '#36b06a'], ['dolmus'], ['araba', '#a06bff']].map(([a, c]) => this.mk(k => vehicle(k, a, c), { lo: true, ol: .02, min: .16 }));
@@ -208,12 +210,7 @@ export class View {
       const y = lerp(14, 3.1, 1 - (1 - d) ** 3) + park * 1.4 + up * up * 16, x = DOOR.x - park * 2.6, z = 3.2 + park * 2; s.position.set(x, y + Math.sin(t * 2.4) * .08, z); s.rotation.y = t * 1.6; s.rotation.z = Math.sin(t * 1.7) * .06;
       const on = (d > .85 && park < .15) || (e.up > .1 && up < .5); this.beam.visible = on; if (on) { this.beam.position.set(x, y / 2, z); this.beam.scale.set(1 + Math.sin(t * 20) * .04, y, 1); } if (Math.random() < dt * 6) fx.burst('spark', x + (Math.random() - .5) * 2, y, z, 1);
     } else if (this.ship?.visible) { this.ship.visible = this.beam.visible = false; }
-    const on = g.fever > 0; this.dk = damp(this.dk || 0, on ? 1 : 0, 4, dt); this.disco.visible = this.spots.visible = this.dk > .02;
-    if (this.disco.visible) {
-      const R = this.rig, cx = clamp(R.x, STAGES[g.s.stage].xMin + 2, 2), cz = Math.min(-3, R.z - .6); this.disco.position.set(cx, lerp(6.5, 2.75, this.dk), cz); this.disco.rotation.y = t * 1.5; this.spots.material.opacity = .6 * this.dk; this.spots.count = 26;
-      for (let i = 0; i < 26; i++) { const a = i * 2.4 + t * (i % 2 ? .7 : -.55), r = .8 + (i * .77) % 4.4; O.position.set(cx + Math.cos(a) * r, .034, cz + Math.sin(a) * r * 1.25); O.rotation.set(0, 0, 0); O.scale.setScalar(.9 + (i % 4) * .28); O.updateMatrix(); this.spots.setMatrixAt(i, O.matrix); } this.spots.instanceMatrix.needsUpdate = true;
-      if (on && Math.random() < dt * 9) fx.burst('confetti', cx + (Math.random() - .5) * 6, 3, cz + (Math.random() - .5) * 7, 1, { up: .1 });
-    }
+    this.dk = damp(this.dk || 0, g.fever > 0 ? 1 : 0, 4, dt); this.extras.fever(dt); this.extras.update(dt);
   }
   buildWeather() {
     const n = 240, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); this.rs = [...Array(n)].map(() => [Math.random() * 26 - 15, Math.random() * 7, Math.random() * 6 + .5, Math.random() * 6]);
@@ -221,7 +218,7 @@ export class View {
     this.snow = new THREE.Points(p, new THREE.PointsMaterial({ map: T.soft(), color: '#ffffff', size: .17, transparent: true, depthWrite: false })); for (const o of [this.rain, this.snow]) { o.frustumCulled = false; o.visible = false; this.scene.add(o); }
   }
   weather(dt) {
-    const g = this.g, P = this.street.P, snow = !!P.snow, stars = !!P.stars, rain = g.rain && !snow && !stars; this.rain.visible = rain; this.snow.visible = snow || stars;
+    const g = this.g, P = this.street.P, snow = !!P.snow || (g.season === 'yilbasi' && !P.stars), stars = !!P.stars, rain = g.rain && !snow && !stars; this.rain.visible = rain; this.snow.visible = snow || stars;
     if (rain) { const a = this.rain.geometry.attributes.position; this.rs.forEach((r, i) => { r[1] -= dt * 11; if (r[1] < 0) r[1] += 7; a.setXYZ(i * 2, r[0], r[1], r[2]); a.setXYZ(i * 2 + 1, r[0] + .03, r[1] + .3, r[2]); }); a.needsUpdate = true; }
     if (snow || stars) { const a = this.snow.geometry.attributes.position, t = this.t; this.rs.forEach((r, i) => { if (stars) { if (!this.starSet) a.setXYZ(i, Math.random() * 60 - 32, 1 + Math.random() * 12, -16 - Math.random() * 8); return; } r[1] -= dt * (g.rain ? 1.7 : .8); if (r[1] < 0) r[1] += 7; a.setXYZ(i, r[0] + Math.sin(t + r[3]) * .3, r[1], r[2]); }); this.starSet = stars; a.needsUpdate = true; } else this.starSet = false;
   }
@@ -238,6 +235,9 @@ export class View {
       case 'goal': fx.burst('star', p.x, 1.5, p.z, 8); break; case 'goalsAll': party(p.x, p.z, 30); break;
       case 'coin': fx.burst('spark', d.c.x, .5, d.c.z, 3); if (d.w === p && d.n > 60) C.react(p.id, FACE.money, .8); break;
       case 'cleaned': { const z = d.d.kind === 'desk' ? d.d.z + .2 : d.d.z, y = d.d.kind === 'desk' ? .85 : .15; fx.burst('spark', d.d.x, y, z, 7, { w: .35 }); break; }
+      case 'art': this.extras.art(); this.buildShell(); { const f = this.extras.frame; party(f.x + .4, f.z, 30); fx.burst('star', f.x + .3, 1.6, f.z, 10); } break;
+      case 'friend': fx.burst('heart', d.c.x, 1.5, d.c.z, 5); fx.burst('star', d.c.x, 1.5, d.c.z, 6); break; case 'hello': fx.burst('heart', d.c.x, 1.5, d.c.z, 8); C.react(d.c.id, FACE.love, 2, 1); break; case 'talk': fx.burst('note', d.c.x, 1.5, d.c.z, 3); C.react(d.c.id, FACE.shock, .8, 1); break;
+      case 'perk': this.buildShell(); party(3.3, SHELF.z, 46); fx.burst('star', 3.6, 1.5, SHELF.z, 16); break;
       case 'served': C.react(d.c.id, FACE.happy, 1.4, 1); break; case 'enter': if (this.chars.map.get(d.c.id)) this.chars.map.get(d.c.id).sq = .5; break;
       case 'food': fx.burst('heart', d.c.x, 1.4, d.c.z, 4); break; case 'cheer': fx.burst(d.hits < 3 ? 'spark' : 'star', d.c.x, 1.4, d.c.z, d.hits < 3 ? 4 : 10); if (d.hits >= 3) fx.burst('heart', d.c.x, 1.5, d.c.z, 3); break; case 'extend': fx.burst('heart', d.c.x, 1.4, d.c.z, 5); C.react(d.c.id, FACE.love, 1.5); break;
       case 'orderLost': fx.burst('anger', d.c.x, 1.5, d.c.z, 3); break; case 'giveUp': fx.burst('anger', d.c.x, 1.5, d.c.z, 4); break; case 'dash': fx.burst('bang', d.c.x, 1.6, d.c.z, 1); fx.burst('puff', d.c.x, .2, d.c.z, 6); break;
@@ -265,7 +265,9 @@ export class View {
   }
 
   // ---------- kamera ----------
-  resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; this.w = w; this.h = h; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 44 : 32; this.cam.updateProjectionMatrix(); }
+  resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; this.w = w; this.h = h; this.r.setPixelRatio(this.lo ? LOW : this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 44 : 32; this.cam.updateProjectionMatrix(); }
+  // Retro Çılgın Saat: ekran iri piksellerle çizilir
+  lowRes(on) { on = !!on; if (on === !!this.lo) return; this.lo = on; this.canvas.classList.toggle('px', on); this.resize(); }
   zoom(f) { this.rig.tDist = clamp(this.rig.tDist * f, 7, 30); }
   cycleZoom() { const R = this.rig; R.zoom = (R.zoom + 1) % ZOOMS.length; R.tDist = ZOOMS[R.zoom]; return R.zoom; }
   rotate(a) { this.rig.tYaw = clamp(this.rig.tYaw + a, -1.25, 1.25); }
@@ -295,7 +297,7 @@ export class View {
     const night = P.dark ? 1 : clamp((hr - 17.6) / 2.8, 0, 1), dusk = P.dark ? 0 : clamp(1 - Math.abs(hr - 18.2) / 1.9, 0, 1), grey = g.rain && !P.dark ? .85 : 1; C1.set('#ffffff').lerp(C2.set(P.night), P.dark ? .35 : night).multiplyScalar(grey); if (dusk > 0) C1.lerp(C2.set('#ffc9a0'), dusk * .45);
     this.street.mats.lit.color.copy(C1); this.street.walkMat.color.copy(C1); this.street.seaMat.color.copy(C1); this.street.setNight(P.dark ? .8 : night);
     const sky = C1.set(P.sky[0]).lerp(C2.set(P.sky[2]), night); if (dusk > 0) sky.lerp(C2.set(P.sky[1]), dusk * .85); if (g.rain && !P.dark) sky.lerp(C2.set('#9fb0c4'), .5); this.scene.background = (this.bg ||= new THREE.Color()).copy(sky); this.scene.fog ||= new THREE.Fog('#fff', 24, 52); this.scene.fog.color.copy(sky); this.scene.fog.near = Math.max(22, R.dist + 9); this.scene.fog.far = this.scene.fog.near + 26;
-    const on = g.power ? 1 : 0, [tint, I] = this.tint, fk = g.s.looks.light === 'floresan' && Math.sin(t * 31) > .97 && Math.sin(t * 1.3) > .4 ? .88 : 1, dk = this.dk || 0; this.pw = damp(this.pw ?? 1, on, 9, dt); this.sun.color.set(tint).lerp(C2.set('#7f8cff'), 1 - this.pw); this.sun.intensity = lerp(.35, I, this.pw) * fk * (1 - dk * .25); this.hemi.intensity = lerp(.75, 1.95, this.pw) * (1 - dk * .22); this.hemi.color.set('#ffffff').lerp(C2.set('#8a9aff'), 1 - this.pw); if (dk > .02) { C2.setHSL(t * .35 % 1, .9, .7); this.sun.color.lerp(C2, dk * .6); this.hemi.color.lerp(C2, dk * .3); } this.fx.faces.dim.value = lerp(.6, 1, this.pw);
+    const on = g.power ? 1 : 0, [tint, I] = this.tint, fk = g.s.looks.light === 'floresan' && Math.sin(t * 31) > .97 && Math.sin(t * 1.3) > .4 ? .88 : 1, dk = this.dk || 0; this.pw = damp(this.pw ?? 1, on, 9, dt); this.sun.color.set(tint).lerp(C2.set('#7f8cff'), 1 - this.pw); this.sun.intensity = lerp(.35, I, this.pw) * fk * (1 - dk * .25); this.hemi.intensity = lerp(.75, 1.95, this.pw) * (1 - dk * .22); this.hemi.color.set('#ffffff').lerp(C2.set('#8a9aff'), 1 - this.pw); if (dk > .02) { C2.setHSL(this.extras.hue(t), .9, .7); this.sun.color.lerp(C2, dk * .6); this.hemi.color.lerp(C2, dk * .3); } this.fx.faces.dim.value = lerp(.6, 1, this.pw);
     const sx = Math.round(R.x * 4) / 4, sz = Math.round((R.z - 1) * 4) / 4; this.sun.target.position.set(sx, 0, sz); this.sun.position.set(sx - 4.5, 15, sz + 5.5);
     // işaretler
     const p = g.player, Q = [p.task, ...g.queueTasks].filter(q => q && !q.auto && q.type !== 'walk'); let n = 0; for (const q of Q) { const a = this.taskPos(q); if (!a || n >= 12) continue; O.position.set(a.x, .03, a.z); O.rotation.set(0, 0, 0); O.scale.setScalar((n ? .85 : 1.05) + Math.sin(t * 6 - n) * .07); O.updateMatrix(); this.ring.setMatrixAt(n++, O.matrix); } this.ring.count = n; this.ring.instanceMatrix.needsUpdate = true;
@@ -304,5 +306,5 @@ export class View {
     this.scene.updateMatrixWorld(); this.chars.faces(sim); this.fx.end();
     this.r.info.reset(); this.r.setClearAlpha(1); this.r.render(this.scene, this.cam);
   }
-  taskPos(q) { switch (q.type) { case 'serve': return SERVE; case 'fuse': return FUSE; case 'modem': return MODEM; case 'atari': return this.g.atariSpot; case 'repair': { const d = DESKS[q.target.slot]; return { x: d.x, z: d.z + .9 }; } case 'deliver': case 'hide': case 'wake': return q.target.pc ? { x: q.target.x, z: q.target.z + .3 } : null; } return q.target; }
+  taskPos(q) { switch (q.type) { case 'serve': return SERVE; case 'fuse': return FUSE; case 'modem': return MODEM; case 'atari': return this.g.atariSpot; case 'phone': return PHONE; case 'repair': { const d = DESKS[q.target.slot]; return { x: d.x, z: d.z + .9 }; } case 'deliver': case 'hide': case 'wake': case 'talk': return q.target.pc ? { x: q.target.x, z: q.target.z + .3 } : null; } return q.target; }
 }

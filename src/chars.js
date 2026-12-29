@@ -4,11 +4,22 @@ import { Kit, skinMesh } from './kit.js';
 import { BONES, CAT_BONES, personGeo, catGeo } from './people.js';
 import { FACE } from './fx.js';
 import { who } from './data.js';
+import { SEASONS } from './story.js';
 import * as M from './models.js';
 
 const ARMS = [['uaL', 'faL', 'thL', 'shL'], ['uaR', 'faR', 'thR', 'shR']], TAU = Math.PI * 2;
 const turn = (from, to) => { const d = to - from; return Math.atan2(Math.sin(d), Math.cos(d)); };
-const NOFACE = new Set(['uzayli', 'hirsiz']);
+const NOFACE = new Set(['uzayli', 'hirsiz']), BARE = new Set(['melike', 'nuri', 'gizli', 'deniz', 'nine', 'turist', 'cemal']); // sezon şapkası takmayanlar
+
+// Çılgın Saat dansları. s: oturuyor, u: kişiye özel faz (halayda herkes aynı anda oynar)
+function dance(P, kind, t, u, s) {
+  const b = Math.sin(t * 7 + u), h = Math.sin(t * 3.5 + u);
+  if (kind === 'halay') { P.ua = [-.25, -.25]; P.uz = [-1.35 + b * .12, 1.35 + b * .12]; P.fa = [-.12, -.12]; P.y += Math.abs(b) * .07; P.sz = h * .16; P.hz = -h * .2; P.th = [-Math.max(0, h) * 1.0, -Math.max(0, -h) * 1.0]; P.sh = [Math.max(0, h) * .5, Math.max(0, -h) * .5]; }
+  else if (kind === 'uzay') { const f = Math.sin(t * 1.4 + u), e = Math.cos(t * 1.1 + u * 1.7); P.y += .42 + f * .16; P.bx = e * .45; P.bz = Math.sin(t * .8 + u) * .5; P.ua = [-1.2 + f * .4, -1.1 - e * .4]; P.uz = [-.9, .9]; P.fa = [-.5, -.5]; P.th = [-.6 + e * .3, -.4 - e * .3]; P.sh = [.7, .9]; P.sx = 0; P.hx = -.2; }
+  else if (kind === 'retro') { const q = Math.floor(t * 4 + u) % 4; P.ua = q % 2 ? [-1.57, 0] : [0, -1.57]; P.fa = q > 1 ? [-1.57, 0] : [0, -1.57]; P.uz = q % 2 ? [0, 1.2] : [-1.2, 0]; P.hy = [-.6, 0, .6, 0][q]; P.sz = q % 2 ? .12 : -.12; P.y += q % 2 ? .04 : 0; }
+  else if (kind === 'kafa') { P.hz = h * .32; P.hx = b * .1; P.sz = -h * .1; P.ua = [-1.9 + b * .5, -1.9 - b * .5]; P.fa = [-1.6, -1.6]; P.uz = [-.5, .5]; P.y += Math.abs(b) * .035; }
+  else { P.ua = h > 0 ? [-2.85, -.5] : [-.5, -2.85]; P.uz = h > 0 ? [-.55, .5] : [-.5, .55]; P.fa = [-.25, -.25]; P.sz = h * .22; P.hz = -h * .2; P.y += Math.abs(b) * .05; if (!s) P.th = [-Math.max(0, b) * .3, -Math.max(0, -b) * .3]; }
+}
 
 export class Chars {
   constructor(view) { this.v = view; this.g = view.g; this.map = new Map(); this.geo = new Map(); this.foods = new Map(); this.t = 0; }
@@ -32,11 +43,11 @@ export class Chars {
 
   // ---------- poz ----------
   pose(ch, a, dt) {
-    const g = this.g, B = ch.B, t = this.t, an = a.anim, pl = a.role === 'player', fever = g.fever > 0, tray = a.tray?.length > 0, box = an === 'carrybox';
+    const g = this.g, B = ch.B, t = this.t, an = a.anim, pl = a.role === 'player', fever = g.fever > 0, kind = fever ? g.feverKind : '', tray = a.tray?.length > 0, box = an === 'carrybox';
     const moved = Math.hypot(a.x - (ch.px ?? a.x), a.z - (ch.pz ?? a.z)); ch.px = a.x; ch.pz = a.z; ch.v = ch.v == null ? 0 : ch.v + (Math.min(8, moved / Math.max(dt, .001)) - ch.v) * Math.min(1, dt * 12);
     const run = an === 'run' || (pl && ch.v > 2.4) || (a.state === 'dash'), walk = an === 'walk' || run || an === 'carry' || box, ride = pl && g.s.ride !== 'yok' ? g.s.ride : null, glide = ride && walk;
     if (walk) ch.ph += dt * (run ? 17 : 10.5);
-    const s = Math.sin(ch.ph), c = Math.cos(ch.ph), P = { y: 0, rx: 0, sx: 0, sy: 0, sz: 0, hx: 0, hy: 0, hz: 0, ua: [0, 0], uz: [-.12, .12], fa: [-.2, -.2], th: [0, 0], sh: [0, 0], tz: [0, 0] };
+    const s = Math.sin(ch.ph), c = Math.cos(ch.ph), P = { y: 0, bx: 0, bz: 0, sx: 0, sy: 0, sz: 0, hx: 0, hy: 0, hz: 0, ua: [0, 0], uz: [-.12, .12], fa: [-.2, -.2], th: [0, 0], sh: [0, 0], tz: [0, 0] };
     let fast = 11, dz = 0, ry = a.ry;
     if (glide) { // kaykay, scooter, paten: ayaklar yerinde, gövde eğilir
       if (ride === 'paten') { P.th = [s * .35 - .1, -s * .35 - .1]; P.sh = [.3, .3]; P.tz = [-.12, .12]; P.ua = [-s * .6, s * .6]; P.uz = [-.6, .6]; }
@@ -58,6 +69,7 @@ export class Chars {
         else if (a.patience < .7) { P.ua = [-.1, -.55]; P.fa = [-.2, -1.9]; P.uz = [-.12, -.25]; P.hx = .18; } // telefona bakar
       }
       if (an === 'look') { P.hy = Math.sin(t * 2.2) * .9; P.ua = [-.8, -.35]; P.fa = [-1.2, -.6]; }
+      if (pl && fever && !tray) dance(P, kind, t, 0, false); if (a.state === 'queue' && kind && kind !== 'disko') dance(P, kind, t, kind === 'halay' ? 0 : a.id, false);
       if (a.special === 'anne') { P.uz = [-.75, .75]; P.ua = [.1, .1]; P.fa = [-1.5, -1.2]; P.sx = .1; }
       if (a.state === 'duel') { P.ua = [-1.25 + Math.sin(t * 6) * .15, 0]; P.fa = [-.2, -.2]; P.uz = [-.1, .6]; }
     }
@@ -72,6 +84,8 @@ export class Chars {
       else if (n?.k === 'gaz') { P.sx = .32; P.hx = -.1; P.y += Math.abs(Math.sin(t * 13)) * .02; }
       else if (lag && Math.sin(t * .9 + u) > .55) { P.ua = [-1 + Math.max(0, Math.sin(t * 14)) * -.8, -.88]; P.fa = [-.6, -.46]; P.sx = .2; } // masaya vurur
       else if (Math.sin(t * .53 + u) > .95 && a.type !== 'amca') { P.ua = [-2.9, -2.9]; P.fa = [-.2, -.2]; P.uz = [-.3, .3]; P.sx = -.1; } // kazandı
+      if (kind && kind !== 'disko' && !a.mom && !bad) { const up = kind === 'halay'; if (up) { P.th = [0, 0]; P.sh = [0, 0]; P.tz = [0, 0]; P.y = .46; P.sx = P.sy = P.hx = P.hy = 0; ry = 0; } dance(P, kind, t, up ? 0 : u, !up); } // halayda sandalyenin üstüne çıkılır
+      else if (a.talk && !fever) { P.sy = -.95; P.hy = -1.15; P.uz = [-.1, .3]; P.ua = [-.3, -2.6]; P.fa = [-.4, -.3 + Math.sin(t * 6) * .35]; P.sx = 0; P.hx = -.1; P.hz = Math.sin(t * 2) * .12; }
       if (a.mom && !a.hidden) { P.sx = .55; P.hx = .2; P.ua = [-2.4, -2.4]; P.fa = [-2, -2]; }
     }
     if (an === 'hide') { P.y = .1; P.th = [-1.5, -1.5]; P.sh = [1.4, 1.4]; P.ua = [-.9, -.9]; P.fa = [-.5, -.5]; P.sx = .3; P.hx = .15; dz = -.05; P.hz = Math.sin(t * 22) * .015; }
@@ -83,7 +97,7 @@ export class Chars {
     if (an === 'pet') { const j = Math.sin(t * 9); P.y = -.12; P.th = [-1.1, -.5]; P.sh = [1.5, 1.2]; P.sx = .55; P.ua = [-1.3, -.2]; P.fa = [-.3 + j * .25, -.4]; P.uz = [.2, .1]; P.hx = -.2; }
 
     const k = 1 - Math.exp(-dt * fast), L = (o, p, v) => { o[p] += (v - o[p]) * k; }, H = ch.hop > 0 ? Math.sin(Math.min(1, ch.hop) * Math.PI) * .26 : 0; ch.hop = Math.max(0, ch.hop - dt * 2.6);
-    B.hip.position.y += (.4 + P.y - B.hip.position.y) * Math.max(k, .35);
+    B.hip.position.y += (.4 + P.y - B.hip.position.y) * Math.max(k, .35); L(B.hip.rotation, 'x', P.bx); L(B.hip.rotation, 'z', P.bz); ch.hs = (ch.hs || 1) + ((kind === 'kafa' ? 1.9 + Math.sin(t * 7 + a.id) * .08 : 1) - (ch.hs || 1)) * Math.min(1, dt * 6); B.head.scale.setScalar(ch.hs);
     L(B.spine.rotation, 'x', P.sx); L(B.spine.rotation, 'y', P.sy); L(B.spine.rotation, 'z', P.sz); L(B.head.rotation, 'x', P.hx); L(B.head.rotation, 'y', P.hy); L(B.head.rotation, 'z', P.hz);
     ARMS.forEach(([ua, fa, th, sh], i) => { L(B[ua].rotation, 'x', P.ua[i]); L(B[ua].rotation, 'z', P.uz[i]); L(B[fa].rotation, 'x', P.fa[i]); L(B[th].rotation, 'x', P.th[i]); L(B[th].rotation, 'z', P.tz[i]); L(B[sh].rotation, 'x', P.sh[i]); });
     ch.dz = (ch.dz || 0) + (dz - (ch.dz || 0)) * Math.min(1, dt * 10); const lift = ride ? { paten: .05, kaykay: .12, scooter: .15, hover: .2 + Math.sin(t * 4) * .025 }[ride] : 0;
@@ -97,6 +111,7 @@ export class Chars {
     else if (an === 'mop') { const o = this.prop(ch, 'mop', M.mop), j = Math.sin(t * 11); o.visible = true; o.scale.setScalar(.8); o.position.set(.04 + j * .16, 0, .42); o.rotation.set(-.35, 0, j * .16); }
     if (box) { const o = this.prop(ch, 'koli', M.koli); o.visible = true; o.position.set(0, .66, .36); }
     if (a.hidden) { const o = this.prop(ch, 'karton', M.karton); o.visible = true; o.position.set(0, 1.06 + P.y + Math.sin(t * 22) * .004, .12); o.rotation.y = Math.PI + Math.sin(t * 1.4) * .15; }
+    if (kind === 'kopuk' && !a.hidden) { const o = this.prop(ch, 'foam', k => { for (const [x, y, z, r] of [[0, .09, -.02, .17], [-.13, .03, .04, .12], [.14, .02, .02, .12], [.03, .2, 0, .1], [-.02, .02, .15, .1]]) k.ball(r, '#ffffff', x, y, z, { seg: 9 }); }); if (o.parent !== B.head) { B.head.add(o); o.position.set(0, .43, -.01); } o.visible = true; }
     if (ride) { const o = this.prop(ch, 'r' + ride, M.rideM[ride]); o.visible = true; o.position.y = -lift + (ride === 'hover' ? Math.sin(t * 4) * .025 : 0); o.rotation.y = ride === 'kaykay' || ride === 'hover' ? 0 : 0; }
   }
 
@@ -112,18 +127,21 @@ export class Chars {
     if (a.state === 'queue') return g.fever > 0 ? F.laugh : a.patience < .3 ? F.angry : a.patience < .55 ? F.bored : F.normal;
     if (a.state === 'play') {
       const n = a.need?.k; if (a.mom) return F.shock; if (a.pc?.fault || !g.power) return a.faultT > 8 ? F.angry : F.shock; if (a.wokeT > 0) return F.shock; if (n === 'uyku') return F.sleep; if (a.cheerT > 0 || g.fever > 0) return F.laugh; if (a.eatT > 0) return F.love;
-      if (n === 'sure') return F.sad; if (n === 'gaz') return F.focus; if (n === 'order') return a.need.t > a.need.T * .6 ? F.sad : F.happy; const r = a.fps / who(a.type).fps; return r < .6 ? F.angry : r > .95 ? F.smirk : F.focus;
+      if (a.talk) return a.who === 'elif' || a.who === 'murat' ? F.love : F.happy; if (n === 'sure') return F.sad; if (n === 'gaz') return F.focus; if (n === 'order') return a.need.t > a.need.T * .6 ? F.sad : F.happy; const r = a.fps / who(a.type).fps; return r < .6 ? F.angry : r > .95 ? F.smirk : F.focus;
     }
     return F.normal;
   }
+
+  // Takvim günlerinde müşterilerin üçte biri de şapkalı gelir
+  partyHat(a, type) { const s = this.g.season; return s && !a.role && !a.special && a.seed % 3 === 0 && !BARE.has(type) ? SEASONS[s].hat : ''; }
 
   // ---------- kare ----------
   sync(dt) {
     this.t += dt; const g = this.g, v = this.v, seen = new Set(), fx = v.fx; let n = 0;
     for (const a of [g.player, ...g.staff, ...g.customers]) {
-      seen.add(a.id); const type = a.role || (a.special === 'yakalandi' ? 'hirsiz' : a.special) || a.type, hat = a.role === 'player' ? g.s.hat : ''; let ch = this.map.get(a.id);
+      seen.add(a.id); const type = a.role || (a.special === 'yakalandi' ? 'hirsiz' : a.special) || a.who || a.type, hat = a.role === 'player' ? g.s.hat : this.partyHat(a, type); let ch = this.map.get(a.id);
       if (ch && ch.hat !== hat) { ch.m.geometry = this.person(type, 1, hat); ch.hat = hat; ch.sq = 1; }
-      if (!ch) { ch = this.make(type, a.role || a.special ? 1 : a.seed % 7, hat); ch.hat = hat; ch.ry = a.ry; this.map.set(a.id, ch); }
+      if (!ch) { ch = this.make(type, a.role || a.special || a.who ? 1 : a.seed % 7, hat); ch.hat = hat; ch.ry = a.ry; this.map.set(a.id, ch); }
       ch.moodT = Math.max(0, (ch.moodT || 0) - dt); this.pose(ch, a, dt);
       const R = v.rig, hide = v.hidePc && (a.pc === v.hidePc || (a.state !== 'play' && Math.hypot(a.x - R.x, a.z - R.z) < 1.9)); ch.root.visible = !hide; if (hide) continue;
       v.blobAt(n++, a.x, ch.root.position.z, a.role === 'player' ? 1.15 : 1); this.emote(ch, a, dt, fx);
@@ -159,7 +177,7 @@ export class Chars {
     L(B.body.rotation, 'x', sit ? -.5 : 0); L(B.body.position, 'y', nap ? .13 : sit ? .22 : .24 + (go ? Math.abs(s) * .02 : 0)); L(B.head.rotation, 'x', sit ? .5 : nap ? .45 : 0); L(B.head.rotation, 'z', an === 'love' ? Math.sin(t * 5) * .3 : nap ? .5 : Math.sin(t * .8) * .08); L(B.head.rotation, 'y', sit ? Math.sin(t * .6) * .4 : 0);
     const leg = go ? .85 : 0; L(B.fl.rotation, 'x', nap ? -1.4 : sit ? .5 : s * leg); L(B.fr.rotation, 'x', nap ? -1.4 : sit ? .5 : -s * leg); L(B.bl.rotation, 'x', nap || sit ? -1.2 : -s * leg); L(B.br.rotation, 'x', nap || sit ? -1.2 : s * leg);
     B.t1.rotation.y = Math.sin(t * (an === 'love' ? 7 : 2.4)) * .35; B.t2.rotation.y = Math.sin(t * (an === 'love' ? 7 : 2.4) - .8) * .5; L(B.t1.rotation, 'x', nap ? -1.2 : sit ? -.4 : 0);
-    c.y += ((a.y || 0) - c.y) * Math.min(1, dt * 10); const jump = Math.abs((a.y || 0) - c.y) > .1 ? .12 : 0; c.ry += turn(c.ry, a.ry) * Math.min(1, dt * 12); c.root.position.set(a.x, .014 + c.y + jump, a.z); c.root.rotation.y = c.ry; c.root.scale.setScalar(1.12);
+    c.y += ((a.y || 0) - c.y) * Math.min(1, dt * 10); const jump = Math.abs((a.y || 0) - c.y) > .1 ? .12 : 0; c.ry += turn(c.ry, a.ry) * Math.min(1, dt * 12); const kind = this.g.fever > 0 ? this.g.feverKind : ''; c.fl = (c.fl || 0) + ((kind === 'uzay' ? .5 + Math.sin(t * 1.6) * .15 : 0) - (c.fl || 0)) * Math.min(1, dt * 4); c.hs = (c.hs || 1) + ((kind === 'kafa' ? 1.8 : 1) - (c.hs || 1)) * Math.min(1, dt * 6); B.head.scale.setScalar(c.hs); c.root.position.set(a.x, .014 + c.y + jump + c.fl, a.z); c.root.rotation.y = c.ry; c.root.scale.setScalar(1.12);
     if (!a.y) v.blobAt(n++, a.x, a.z, .7); if ((c.em -= dt) < 0) { c.em = .9; if (nap) v.fx.burst('zzz', a.x, .55 + c.y, a.z, 1, { size: .7 }); if (an === 'love') { v.fx.burst('heart', a.x, .7, a.z, 2); c.em = .35; } }
     return n;
   }

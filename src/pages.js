@@ -1,5 +1,7 @@
 // Mağaza sayfaları: her sekme { title, sub, html, foc } döndürür. foc: kameranın bakacağı yer.
 import * as D from './data.js';
+import { FRIENDS } from './story.js';
+import { bond, perk, fill } from './social.js';
 
 export const TABS = [['pc', 'Bilgisayar', 'pc:2'], ['kafe', 'Dükkân', 'icon:dukkan'], ['mutfak', 'Mutfak', 'food:burger'], ['ekip', 'Ekip', 'person:garson'], ['isletme', 'İşletme', 'icon:kupa']];
 export const tl = n => '₺' + Math.round(n).toLocaleString('tr-TR');
@@ -57,7 +59,7 @@ export const PAGES = {
         return ui.card(`${k}:${id}`, it.name, `Görünüm +${it.amb}`, cur ? '<span class="tag">Kullanılıyor</span>' : own ? `<button class="btn sec" data-act="look:${k}:${id}">Kullan</button>` : ui.btn(`look:${k}:${id}`, it.price, it.lvl), cur, ['floor', 'wall', 'place'].includes(k));
       }).join('') + '</div>';
     }
-    if (k === 'decor') h = '<div class="list">' + Object.entries(D.DECOR).map(([id, it]) => { const own = s.decor.includes(id); return ui.item(`decor:${id}`, it.name, `${it.desc} Görünüm +${it.amb}`, own ? '<span class="tag">Alındı</span>' : ui.btn(`decor:${id}`, it.price, it.lvl), own ? 'own' : ''); }).join('') + '</div>';
+    if (k === 'decor') h = `<div class="list"><div class="it art"><img src="${s.art ? ui.v.extras.artT.image.toDataURL() : ui.src('icon:palet')}" alt="" class="${s.art ? 'my' : ''}"><div><b>Kendi posterin</b><span>Parmağınla çiz. Duvara, kapı önüne ve boş ekranlara asılır.</span></div><div class="act"><button class="btn" data-act="art">${s.art ? 'Değiştir' : 'Çiz'}</button></div></div>` + Object.entries(D.DECOR).map(([id, it]) => { const own = s.decor.includes(id); return ui.item(`decor:${id}`, it.name, `${it.desc} Görünüm +${it.amb}`, own ? '<span class="tag">Alındı</span>' : ui.btn(`decor:${id}`, it.price, it.lvl), own ? 'own' : ''); }).join('') + '</div>';
     if (k === 'infra') h = '<div class="list">' + Object.entries(D.INFRA).map(([id, it]) => { const l = s.infra[id], n = it.tiers[l + 1]; return ui.item(`infra:${id}`, it.name, `${n ? `<em>${n.name}</em>${n.desc}` : `<em>${it.tiers[l].name}</em>${it.tiers[l].desc}`}${pips(l, it.tiers.length - 1)}`, n ? ui.btn(`infra:${id}`, n.price, n.lvl) : '<span class="tag">En üst</span>'); }).join('') + '</div>';
     if (k === 'stage') {
       const n = D.STAGES[s.stage + 1], room = i => D.DESKS.filter(d => d.stage <= i).length;
@@ -87,7 +89,7 @@ export const PAGES = {
   },
 
   isletme(ui) {
-    const g = ui.g, s = g.s, T = [['durum', 'Durum'], ['sira', 'Sıralama'], ['album', 'Albüm'], ['yorum', 'Yorumlar']], k = ui.sub3; let h = '';
+    const g = ui.g, s = g.s, T = [['durum', 'Durum'], ['dost', 'Müdavimler'], ['sira', 'Sıralama'], ['album', 'Albüm'], ['yorum', 'Yorumlar']], k = ui.sub3; let h = '';
     if (k === 'durum') {
       const b = g.bills(), tot = Object.values(b).reduce((a, x) => a + x, 0), mx = Math.max(1, ...s.history.map(x => Math.abs(x.net)));
       h = `<h3>Saat ücreti: <span id="pv">${tl(s.price)}</span></h3><button class="sw ${s.autoPrice ? 'on' : ''}" data-act="autoprice">Piyasaya göre kendisi ayarlasın<i></i></button>${s.autoPrice ? '' : `<input type="range" id="price" min="15" max="220" step="1" value="${s.price}" aria-label="Saat ücreti">`}<p id="ph">${ui.priceHint()}</p>
@@ -95,6 +97,10 @@ export const PAGES = {
       <h3>Günlük giderler: ${tl(tot)}</h3>${Object.entries(b).filter(([, v]) => v).map(([k, v]) => `<div class="kv"><span>${cap(k)}</span><b>${tl(v)}</b></div>`).join('')}
       ${s.history.length ? `<h3>Son günlerin kazancı</h3><div class="bars">${s.history.map(x => `<i class="${x.net < 0 ? 'n' : ''}" style="height:${Math.abs(x.net) / mx * 100}%" title="Gün ${x.day}: ${tl(x.net)}"></i>`).join('')}</div><p>Dün ${tl(s.history.at(-1).net)}</p>` : ''}
       <h3>Tabelada yazan</h3><input type="text" id="cname" maxlength="26" value="${esc(s.name)}" aria-label="Kafenin adı">`;
+    }
+    if (k === 'dost') {
+      const n = Object.keys(FRIENDS).filter(id => perk(s, id)).length;
+      h = `<p>Anlatacağı olan müdavim masasından el sallar. Dört bölümlük hikâyesi bitince rafa bir hatıra bırakır. Rafta <b>${n} / 6</b> hatıra var.</p><div class="list">` + Object.entries(FRIENDS).map(([id, F]) => { const b = bond(s, id), done = perk(s, id); return ui.item(done ? 'gift:' + id : 'person:' + id, b ? F.name : 'Henüz tanışmadın', done ? `<em>${fill(s, F.gift.name)}</em>${F.gift.text}` : b ? F.about + pips(b, F.ch.length) : s.day < F.from ? `${F.from}. günden sonra uğrar.` : 'Bugünlerde uğrayabilir.', done ? '<span class="tag">Rafta</span>' : '', done ? 'own' : b ? '' : 'sil'); }).join('') + '</div>';
     }
     if (k === 'sira') {
       const r = g.ranking(), i = r.findIndex(x => x.me), up = r[i - 1];
@@ -105,7 +111,7 @@ export const PAGES = {
       h = `<p>${all.length} kişiden <b>${met}</b> tanesiyle tanıştın.</p><div class="album">${all.map(k => n(k) ? `<div><img src="${ui.src('person:' + k)}" alt="">${D.who(k).name}<small>${n(k)} kez</small></div>` : `<div class="no"><img src="${ui.src('person:' + k)}" alt="">?<small>${D.CUSTOMERS[k] ? 'Seviye ' + D.CUSTOMERS[k].lvl : 'Bir gün gelir'}</small></div>`).join('')}</div>`;
     }
     if (k === 'yorum') h = `<div class="list">${s.reviews.length ? s.reviews.map(r => `<div class="rev">${ui.stars(r.stars)} <b>${r.who}, gün ${r.day}</b><br>${r.text}</div>`).join('') : '<p>Henüz yorum yok.</p>'}</div>`;
-    return { title: 'İşletme', badge: `${g.rank}. sıra`, sub: chips(T, k, 'sub3'), foc: null, html: h };
+    return { title: 'İşletme', badge: `${g.rank}. sıra`, sub: chips(T, k, 'sub3'), foc: k === 'dost' && Object.keys(FRIENDS).some(id => perk(s, id)) ? { x: 3.5, z: -4.5, y: 1.42, dist: 4.6, yaw: -.95, pitch: .3 } : null, html: h };
   },
 };
 export { num };

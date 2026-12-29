@@ -37,7 +37,23 @@ const SONG = {
   uzay: { bpm: 84, w: 'sine', bell: 1, ch: [[57, 64, 71], [53, 60, 67], [50, 57, 64], [55, 62, 69]], mel: [[83, 0, 0, 79, 0, 0, 76, 0], [84, 0, 0, 79, 0, 0, 0, 0], [81, 0, 0, 76, 0, 0, 74, 0], [86, 0, 0, 83, 0, 0, 0, 0]] },
 };
 // Çılgın Saat: 9/8 roman havası (2+2+2+3), La hicaz
-const ROM = [[81, 0, 82, 81, 79, 0, 77, 76, 73], [74, 0, 76, 77, 76, 0, 74, 73, 70], [81, 81, 82, 85, 82, 81, 79, 77, 76], [77, 76, 74, 73, 74, 0, 69, 69, 0]], DAR = 'D.T.D.TT.';
+const ROM = [[81, 0, 82, 81, 79, 0, 77, 76, 73], [74, 0, 76, 77, 76, 0, 74, 73, 70], [81, 81, 82, 85, 82, 81, 79, 77, 76], [77, 76, 74, 73, 74, 0, 69, 69, 0]];
+// Her çeşidin kendi parçası. d: davul (D kik, T tek, S trampet, h zil, p baloncuk), b: bas (x kök, o oktav), len: nota uzunluğu
+const FEV = {
+  disko: { u: .125, n: 8, d: 'D.h.D.hh', b: 'x.o.x.oo', blp: 900, len: 1.6, o: { g: .13, w: 'sawtooth', lp: 2600 }, bass: [45, 41, 43, 40], mel: [[81, 0, 0, 81, 0, 79, 81, 84], [81, 0, 77, 0, 81, 0, 77, 76], [79, 0, 0, 79, 0, 77, 79, 83], [80, 0, 76, 0, 80, 83, 80, 76]] },
+  kafa: { u: .135, n: 9, d: 'D.T.D.TT.', b: 'x...x....', blp: 800, len: 1.25, o: { g: .17, w: 'square', lp: 2100, vib: [7, 7] }, bass: [45, 45, 46, 45], mel: ROM },
+  halay: { u: .15, n: 8, d: 'D.TDD.TT', b: 'x..xx...', blp: 500, len: 1.15, o: { g: .3, w: 'sawtooth', bp: 1900, q: 1.1, vib: [6, 10] }, bass: [45, 43, 41, 38], mel: [[81, 0, 81, 83, 84, 83, 81, 0], [79, 0, 79, 81, 83, 81, 79, 0], [77, 79, 81, 79, 77, 76, 77, 0], [74, 76, 77, 76, 74, 0, 74, 0]] },
+  uzay: { u: .19, n: 8, d: 'D...h...', b: 'x...o...', blp: 500, len: 3.4, o: { g: .15, w: 'sine', vib: [5, 14], a: .05 }, bass: [40, 36, 43, 38], mel: [[76, 0, 83, 0, 0, 81, 0, 79], [84, 0, 0, 79, 0, 76, 0, 0], [83, 0, 86, 0, 0, 84, 0, 83], [81, 0, 0, 78, 0, 74, 0, 0]] },
+  retro: { u: .11, n: 8, d: 'D.S.D.Sh', b: 'xoxoxoxo', blp: 1400, bw: 'square', len: .9, o: { g: .1, w: 'square', hold: .7 }, bass: [45, 41, 36, 43], arp: 1, mel: [[81, 0, 84, 81, 88, 0, 84, 0], [77, 0, 81, 77, 84, 0, 81, 0], [79, 0, 84, 79, 88, 0, 84, 0], [79, 83, 86, 83, 91, 0, 86, 0]] },
+  kopuk: { u: .135, n: 8, d: 'D.pTD.pp', b: 'x..o..x.', blp: 700, len: 1.5, o: { g: .24, w: 'sine' }, bass: [48, 45, 41, 43], mel: [[84, 0, 88, 91, 0, 88, 84, 0], [81, 0, 84, 88, 0, 84, 81, 0], [77, 0, 81, 84, 0, 86, 84, 81], [79, 0, 83, 86, 0, 88, 86, 83]] },
+};
+let fk = 'disko';
+function barF(i, t, u) {
+  const X = FEV[fk], n = i % X.n, b = Math.floor(i / X.n) % 4, d = X.d[n], q = X.b[n], m = X.mel[b][n], r = X.bass[b];
+  if (d === 'D') kick(t, .7); if (d === 'T') tek(t, .3); if (d === 'S') hiss(t, .09, 1800, .3, { out: mus }); if (d === 'h' || (X.n === 9 && n % 2)) hiss(t, .03, 7800, .07, { out: mus, type: 'highpass' }); if (d === 'p') tone([320, 820], t, .07, { w: 'sine', g: .26, out: mus });
+  if (X.n === 9 && n === 8 && b % 2) { tek(t, .2); tek(t + u / 2, .2); }
+  if (q !== '.') tone(F(r + (q === 'o' ? 12 : 0)), t, u * 1.8, { g: X.bw ? .16 : .5, w: X.bw || 'triangle', lp: X.blp, out: mus }); if (m) tone(F(m), t, u * X.len, { out: mus, ...X.o }); if (X.arp) tone(F(r + 24 + [0, 7, 12, 16][i % 4]), t + u / 2, u * .5, { w: 'square', g: .045, out: mus });
+}
 const kick = (t, g) => tone([130, 42], t, .16, { w: 'sine', g, out: mus }), tek = (t, g) => { hiss(t, .06, 2600, g, { out: mus, q: 1.4 }); tone([420, 300], t, .05, { g: g * .5, out: mus }); };
 function bar8(S, i, t, u) { // i: sekizlik sayacı
   const b = (i >> 3) % 4, n = i % 8, c = S.ch[b], late = mode === 'closing' ? .55 : 1, part = (i >> 5) % 4; // dört turda bir ezgi değişir
@@ -48,12 +64,12 @@ function bar8(S, i, t, u) { // i: sekizlik sayacı
 function schedule() {
   if (!ac || ac.state !== 'running') return; const now = ac.currentTime; if (next < now) next = now + .05;
   while (next < now + .2) {
-    const S = SONG[place] || SONG.mahalle, fev = mode === 'fever', u = fev ? .135 : 60 / S.bpm / 2;
-    if (set.music) { if (fev) { const n = step % 9, b = ROM[Math.floor(step / 9) % 4], d = DAR[n]; if (d === 'D') kick(next, .7); if (d === 'T') tek(next, .3); if (step % 9 === 8 && Math.floor(step / 9) % 2) { tek(next, .2); tek(next + u / 2, .2); } if (n === 0 || n === 4) tone(F([45, 45, 46, 45][Math.floor(step / 9) % 4]), next, u * 1.8, { g: .5, out: mus, lp: 800 }); if (b[n]) tone(F(b[n]), next, u * 1.25, { g: .17, out: mus, w: 'square', lp: 2100, vib: [7, 7] }); if (n % 2) hiss(next, .03, 7800, .07, { out: mus, type: 'highpass' }); } else bar8(S, step, next, u); }
+    const S = SONG[place] || SONG.mahalle, fev = mode === 'fever', u = fev ? FEV[fk].u : 60 / S.bpm / 2;
+    if (set.music) { if (fev) barF(step, next, u); else bar8(S, step, next, u); }
     next += u; step++;
   }
 }
-export function music(m, p) { if (p && p !== place) { place = p; step = 0; } if (m === mode) return; mode = m; step = 0; if (ac) next = Math.max(ac.currentTime + .04, Math.min(next, ac.currentTime + .1)); }
+export function music(m, p, k) { if (FEV[k]) fk = k; if (p && p !== place) { place = p; step = 0; } if (m === mode) return; mode = m; step = 0; if (ac) next = Math.max(ac.currentTime + .04, Math.min(next, ac.currentTime + .1)); }
 
 // ---------- efektler ----------
 const PENTA = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96, 98, 100, 103], arp = (t, l, d, o) => l.forEach((m, i) => tone(F(m), t + i * d, o?.d || .2, { g: .16, ...o }));
@@ -84,7 +100,10 @@ const S = {
   box: t => { for (const k of [0, .09, .2]) tone([210, 150], t + k, .07, { w: 'square', g: .07 }); }, unbox: t => { hiss(t, .22, [600, 5200], .16); arp(t + .16, [79, 84, 88, 91, 96], .05, { d: .28, g: .13 }); },
   hype: t => { tone([220, 880], t, .5, { w: 'sawtooth', g: .08, lp: [600, 4000] }); arp(t + .4, [81, 85, 88], .06, { d: .3 }); }, fever: t => { hiss(t, .9, [400, 7000], .2, { a: .5 }); arp(t + .1, [69, 73, 76, 81, 85, 88, 93], .06, { d: .3, w: 'square', g: .07 }); },
   crowd: t => { hiss(t, 1.1, [900, 1500, 1000], .16, { a: .2, q: .7 }); for (let i = 0; i < 5; i++) tone([500 + i * 90, 760 + i * 100], t + i * .07, .4, { w: 'sine', g: .025, a: .1 }); }, stamp: t => { tone([160, 50], t, .2, { w: 'sine', g: .6 }); hiss(t, .08, 900, .35); }, whoosh: t => hiss(t, .26, [400, 2600], .28, { a: .08 }),
+  ring: t => { for (const k of [0, .46]) for (let i = 0; i < 9; i++) tone(i % 2 ? 1480 : 1175, t + k + i * .042, .055, { w: 'square', g: .06, lp: 3600 }); },
+  open: t => { tone([240, 420], t, .07, { w: 'square', g: .12, lp: 1400 }); hiss(t, .05, 2200, .14); }, talk: t => arp(t, [72, 76, 74, 81], .075, { d: .13, g: .15, w: 'sine' }), friend: t => { arp(t, [76, 79, 84], .09, { d: .3, g: .13 }); tone(F(88), t + .3, .5, { w: 'sine', g: .1 }); },
+  blip: (t, f = 240) => tone([f, f * 1.14], t, .05, { w: 'triangle', g: .13, lp: 1700 }), pen: t => hiss(t, .045, [2600, 3600], .07), boom: t => { tone([700, 2100], t, .22, { w: 'sine', g: .03 }); hiss(t + .2, .8, [1100, 140], .4, { type: 'lowpass', q: .4 }); tone([110, 38], t + .2, .3, { w: 'sine', g: .3 }); for (let i = 0; i < 7; i++) hiss(t + .34 + i * .07 + Math.random() * .04, .04, 4200 + Math.random() * 3000, .07); },
   serve: t => { tone(880, t, .05, { w: 'square', g: .09 }); tone(1175, t + .05, .1, { w: 'square', g: .09 }); }, food: t => { tone(1047, t, .1, { w: 'sine', g: .2 }); hiss(t, .05, 3800, .12); }, drain: t => tone([500, 260], t, .12, { w: 'square', g: .1 }), extend: t => arp(t, [79, 83, 86], .05, { d: .15, g: .1 }),
 };
-const last = {}, GAP = { cash: .09, clean: .1, drain: .5, coin: .045, enter: .4, order: .15 };
+const last = {}, GAP = { blip: .03, pen: .06, boom: .18, cash: .09, clean: .1, drain: .5, coin: .045, enter: .4, order: .15 };
 export function sfx(n, a) { if (!set.sound || !ac || ac.state !== 'running') return; const t = ac.currentTime; if (last[n] && t - last[n] < (GAP[n] || .05)) return; last[n] = t; S[n]?.(t + .002, a); }

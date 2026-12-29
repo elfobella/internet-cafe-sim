@@ -12,6 +12,10 @@ const coin = (k, x, y, z, o = {}) => { k.cyl(.12, .12, .035, Y, x, y, z, { seg: 
 
 const ICON = {
   coin(k) { k.cyl(.4, .4, .13, Y, 0, 0, 0, { rx: Math.PI / 2, seg: 26 }); k.cyl(.29, .29, .15, '#ffe06a', 0, 0, 0, { rx: Math.PI / 2, seg: 26, ol: 0 }); k.box(.07, .32, .04, '#c98a00', -.02, 0, .07, { b: .01, ol: 0 }); for (const y of [.03, .11]) k.box(.2, .04, .04, '#c98a00', .01, y, .07, { rz: .45, b: .01, ol: 0 }); k.box(.05, .16, .04, '#c98a00', .09, -.1, .07, { rz: -.6, b: .01, ol: 0 }); return { yaw: -.35, pitch: .08 }; },
+  yildiz(k) { k.slab([...Array(10)].map((_, i) => { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .23 : .5; return [Math.cos(a) * r, Math.sin(a) * r]; }), .2, Y, 0, 0, 0); for (const a of [-1, 1]) k.ball(.045, INK, a * .1, .06, .12, { sz: .5, seg: 8, ol: 0 }); k.tor(.1, .022, INK, 0, -.02, .11, { arc: Math.PI, rz: Math.PI, seg: 12, ol: 0 }); return { yaw: -.3, pitch: .08 }; },
+  telefon(k) { M.telefon(k); k.g(0, .27, 0, 0, () => M.ahize(k), 1, 0, -.22); return { yaw: -.35, pitch: .3 }; },
+  radyo(k) { k.box(.72, .44, .24, '#a06bff', 0, .22, 0, { b: .07 }); k.cyl(.14, .14, .04, W, -.17, .22, .12, { rx: Math.PI / 2, seg: 18 }); for (const r of [.1, .06, .025]) k.cyl(r, r, .05, INK, -.17, .22, .12 + (.1 - r) * .05, { rx: Math.PI / 2, seg: 14, ol: 0 }); k.box(.26, .1, .03, '#ffe9a0', .17, .31, .12, { b: .01 }); k.box(.02, .09, .04, RED, .2, .31, .13, { b: .005, ol: 0 }); for (const x of [.09, .25]) k.cyl(.04, .04, .05, Y, x, .15, .13, { rx: Math.PI / 2, seg: 12 }); k.cyl(.012, .012, .42, '#bcc6d8', .26, .6, -.04, { rz: -.35, seg: 6 }); k.ball(.03, RED, .335, .8, -.04, { seg: 7 }); return { yaw: -.35, pitch: .15 }; },
+  palet(k) { k.ball(.46, '#e3a566', 0, 0, 0, { sx: 1.1, sz: .12, sy: .85, seg: 20 }); [[-.28, .1, RED], [-.12, .24, Y], [.1, .25, '#4fbf5a'], [.29, .12, '#3b8cf0'], [.3, -.1, '#ff6fb5']].forEach(([x, y, c]) => k.ball(.075, c, x, y, .055, { sz: .5, seg: 9 })); k.ball(.07, INK, -.1, -.16, .05, { sz: .3, seg: 9, ol: 0 }); k.g(.12, -.2, .16, 0, () => { k.cyl(.025, .02, .62, '#8a5226', 0, 0, 0, { seg: 7 }); k.cyl(.04, .03, .1, '#bcc6d8', 0, .33, 0, { seg: 9 }); k.cyl(.012, .045, .16, RED, 0, .45, 0, { seg: 8 }); }, 1, .2, -.9); return { yaw: -.3, pitch: .12 }; },
   davul(k) { k.cyl(.34, .34, .36, RED, 0, 0, 0, { rx: Math.PI / 2, seg: 22 }); k.cyl(.3, .3, .38, W, 0, 0, 0, { rx: Math.PI / 2, seg: 22, ol: 0 }); for (const z of [-.18, .18]) k.tor(.335, .03, Y, 0, 0, z, { seg: 24 }); for (let i = 0; i < 8; i++) { const a = i * .785; k.box(.02, .02, .36, Y, Math.cos(a) * .35, Math.sin(a) * .35, 0, { rz: a + .5, ol: 0 }); } k.cyl(.02, .03, .6, '#b97d45', .3, .28, .3, { rz: .8, rx: .3 }); k.ball(.055, '#e3a566', .07, .48, .38); return { yaw: -.55, pitch: .25 }; },
   fare(k) { M.fare(k); return { yaw: .6, pitch: .35 }; },
   sigorta(k) { k.box(.5, .7, .16, '#c5cbd9', 0, 0, 0, { b: .04 }); k.box(.38, .56, .06, '#e3e9f2', 0, 0, .08, { b: .02, ol: 0 }); k.box(.12, .22, .12, RED, 0, .08, .14, { b: .03 }); k.box(.05, .12, .05, W, 0, .13, .22, { b: .01 }); for (const x of [-.12, 0, .12]) k.ball(.03, x ? '#5dff9a' : Y, x, -.18, .12, { glow: 1, seg: 8 }); return { yaw: -.45, pitch: .2 }; },
@@ -48,12 +52,12 @@ export class Thumbs {
   constructor(view) { this.v = view; this.map = new Map(); this.queue = []; }
   // Modeli kur, bakış açısını döndür
   model(k, key) {
-    const [kind, id] = key.split(':'), t = +id; let v = { yaw: -.6, pitch: .42 };
+    const [kind, id, mood] = key.split(':'), t = +id; let v = { yaw: -.6, pitch: .42 };
     if (kind === 'cat') { cat(k); return { yaw: .5, pitch: .18 }; }
-    if (kind === 'icon') return ICON[id](k); if (kind === 'skill') return SKILL[id](k);
+    if (kind === 'icon') return ICON[id](k); if (kind === 'skill') return SKILL[id](k); if (kind === 'gift') { M.giftM[id](k); return { yaw: id === 'zeynep' || id === 'elif' ? .3 : .45, pitch: .2 }; }
     if (kind === 'hat') { person(k, 110, 'player', id); return { yaw: .4, pitch: .12, face: FACE.happy, clip: [.74, 1.62] }; }
     if (kind === 'ride') { if (id === 'yok') return SKILL.hiz(k); M.rideM[id](k); return { yaw: .9, pitch: .35 }; }
-    if (kind === 'person') { person(k, 110, id); return { yaw: .38, pitch: .1, face: { hirsiz: -1, uzayli: -1, anne: FACE.angry, rakip: FACE.smirk, dayi: FACE.money, unlu: FACE.laugh, hacker: FACE.mask, espor: FACE.focus, oyuncu: FACE.smirk, memur: FACE.bored, cocuk: FACE.laugh }[id] ?? FACE.happy, clip: [.62, 1.46] }; }
+    if (kind === 'person') { person(k, 110, id); return { yaw: .38, pitch: .1, face: FACE[mood] ?? { hirsiz: -1, uzayli: -1, anne: FACE.angry, rakip: FACE.smirk, dayi: FACE.money, unlu: FACE.laugh, hacker: FACE.mask, espor: FACE.focus, oyuncu: FACE.smirk, memur: FACE.bored, cocuk: FACE.laugh, zeynep: FACE.laugh, melike: FACE.smirk, deniz: FACE.normal, elif: FACE.love, nuri: FACE.smirk, gizli: FACE.smirk, turist: FACE.laugh }[id] ?? FACE.happy, clip: [.62, 1.46] }; }
     if (M.PART_MODEL[kind]) { M.PART_MODEL[kind](k, t); return { ...v, ...{ cpu: { pitch: .95 }, disk: { pitch: .85 }, keyboard: { pitch: .8 }, mouse: { pitch: .8 }, chair: { yaw: Math.PI - .6 }, gpu: { yaw: -.45, pitch: .3 }, ram: { yaw: -.45, pitch: .3 }, cooler: { pitch: .35 }, monitor: { yaw: -.4, pitch: .2 } }[kind] }; }
     if (kind === 'food') { M.food(k, id); return v; } if (kind === 'equip') { M.equipM[id](k); return { yaw: -Math.PI / 2 + .5, pitch: id === 'izgara' ? .5 : .3, clip: id === 'izgara' ? [0, .3] : 0 }; } if (kind === 'desk') { M.desk(k, id); return { yaw: .5, pitch: .4 }; }
     if (kind === 'decor') { DECOR[id](k); return { yaw: -.5, pitch: .22 }; } if (kind === 'pc') { M.station(k, Object.fromEntries(PARTS.map(p => [p, t])), ['eski', 'eski', 'beyaz', 'karbon', 'led'][t]); return { yaw: .45, pitch: .5 }; }
@@ -74,7 +78,8 @@ export class Thumbs {
     k.box(.4, .4, .4, Y, 0, 0, 0); return v;
   }
   get(key, S = 160) {
-    if (S === 160 && this.map.has(key)) return this.map.get(key); const [kind, id] = key.split(':');
+    const name = S === 160 ? key : key + '@'; if (this.map.has(name)) return this.map.get(name); const [kind, id] = key.split(':');
+    if (this.v.lo) { this.v.lowRes(false); const u = this.get(key, S); this.v.lowRes(true); return u; } S = Math.min(S, this.v.r.domElement.width, this.v.r.domElement.height);
     if (kind === 'floor' || kind === 'wall') { const u = T.swatch(kind, id); this.map.set(key, u); return u; }
     const v = this.v, r = v.r, box = new THREE.Box3(), size = new THREE.Vector3(), ctr = new THREE.Vector3(); let k = new Kit(), o = this.model(k, key), rad = 1;
     const p = k.b, all = Object.values(p).flatMap(b => b.pos.length ? [b.pos] : []); // ilk kurulum yalnızca ölçü almak için
@@ -88,7 +93,7 @@ export class Thumbs {
     const cam = this.cam ||= new THREE.PerspectiveCamera(24, 1, .01, 80), d = rad / Math.sin(12 * Math.PI / 180) * .98, c = Math.cos(o.pitch); cam.position.set(ctr.x + Math.sin(o.yaw) * c * d, ctr.y + Math.sin(o.pitch) * d, ctr.z + Math.cos(o.yaw) * c * d); cam.lookAt(ctr);
     const pr = r.getPixelRatio(), sh = r.shadowMap.enabled; r.shadowMap.enabled = false; r.setClearColor(0, 0); r.setViewport(0, 0, S / pr, S / pr); r.setScissor(0, 0, S / pr, S / pr); r.setScissorTest(true); r.clear(); r.render(sc, cam); r.shadowMap.enabled = sh;
     const cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'); if (kind === 'place') { const sky = PLACES[id].sky, q = x.createLinearGradient(0, 0, 0, S); q.addColorStop(0, sky[0]); q.addColorStop(1, PLACES[id].base); x.fillStyle = q; x.fillRect(0, 0, S, S); } x.drawImage(r.domElement, 0, r.domElement.height - S, S, S, 0, 0, S, S); const url = cv.toDataURL('image/png');
-    r.setScissorTest(false); r.setViewport(0, 0, v.w, v.h); sc.remove(g); if (face) sc.remove(face.mesh); g.traverse(m => m.geometry?.dispose()); if (S === 160) this.map.set(key, url); return url;
+    r.setScissorTest(false); r.setViewport(0, 0, v.w, v.h); sc.remove(g); if (face) sc.remove(face.mesh); g.traverse(m => m.geometry?.dispose()); this.map.set(name, url); return url;
   }
   // Boş karelerde sıradaki simgeleri hazırla: sayfalar anında açılsın
   warm(keys) { for (const k of keys) if (!this.map.has(k) && !this.queue.includes(k)) this.queue.push(k); }

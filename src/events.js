@@ -1,6 +1,7 @@
 // Olaylar ve olay kahramanları.
 // EV[tip].start false dönerse (uygun müşteri yoksa) olay bir süre sonra yeniden denenir.
 import * as D from './data.js';
+import { planSocial, visit, ring } from './social.js';
 import { rnd, pick, shuffle, clamp, DOOR, PAYSPOT } from './util.js';
 
 const { DESKS, EVENTS } = D;
@@ -11,13 +12,15 @@ const watch = (g, e) => { if (e.c?.gone) g.endEvent(e.won); }; // kahraman çık
 export const EV = {
   kedi: { quick: 1, start(g) { g.adoptCat(true); } },
   kargo: { quick: 1, start(g) { g.spawn('kurye', { speed: 3.8 }); } },
+  dost: { quick: 1, start(g, e, p) { return visit(g, p.who); } },
+  telefon: { quick: 1, start(g, e, p) { return ring(g, p.id); } },
   okul: { start(g) { for (let i = 0; i < 4; i++) g.spawn(pick(['ogrenci', 'cocuk', 'ogrenci'])); } },
   konvoy: {
     start(g, e) { e.n = 16; e.out = 0; },
     step(g, e) { // arabalar soldan sağa geçer (saniyede 3 m), paralar hizalarına düşer
       while (e.out < e.n && e.t > 1.5 + e.out * .27) {
         e.out++; const x = clamp(-12 + 3 * e.t + rnd(-.9, .9), -7.6, 5.2);
-        g.dropCoins(x, 4.9, 4 + g.s.level * 1.6, 1, { x, z: rnd(.7, 2.9), life: 14 });
+        g.dropCoins(x, 4.9, (4 + g.s.level * 1.6) * (g.perk('elif') ? 2 : 1), 1, { x, z: rnd(.7, 2.9), life: 14 });
       }
     },
   },
@@ -81,7 +84,7 @@ function payDayi(g, e) {
 // Bugünün olayları: en az görülenler önce gelir, böylece günler birbirine benzemez
 export function planDay(g) {
   const s = g.s, plan = [];
-  if (s.day === 1) return [{ type: 'kedi', hour: 12.4 }, { type: 'okul', hour: 15.2 }, { type: 'konvoy', hour: 18.6 }];
+  if (s.day === 1) return planSocial(g, [{ type: 'kedi', hour: 12.4 }, { type: 'okul', hour: 15.2 }, { type: 'konvoy', hour: 18.6 }]);
   plan.push({ type: 'kargo', hour: 10.8 });
   if (s.card === 'kargo') plan.push({ type: 'kargo', hour: 14.2 }, { type: 'kargo', hour: 17.8 });
   if (s.tournament === 1) plan.push({ type: 'final', hour: 20.6 });
@@ -91,7 +94,8 @@ export function planDay(g) {
   const list = shuffle(Object.keys(EVENTS).filter(ok)).sort((a, b) => (seen[a] || 0) - (seen[b] || 0)).slice(0, want).sort((a, b) => EVENTS[a].to - EVENTS[b].to);
   let last = 9.5;
   for (const k of list) { const E = EVENTS[k], h = Math.max(last + 2.4, rnd(E.from, E.to)); if (h > 22.2) continue; plan.push({ type: k, hour: h }); last = h; }
-  return plan.sort((a, b) => a.hour - b.hour);
+  if (g.perk('elif') && !plan.some(p => p.type === 'konvoy') && Math.random() < .5) plan.push({ type: 'konvoy', hour: rnd(11.6, 21) });
+  return planSocial(g, plan);
 }
 
 // ---------- kahramanların davranışı: true dönerse normal müşteri akışı atlanır ----------

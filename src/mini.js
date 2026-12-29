@@ -1,6 +1,7 @@
 // Mini oyunlar: hepsi 5-12 saniyelik, tek parmakla oynanan 2B tuval oyunları.
 // Her tarif: { title, hint, T, setup(m), draw(m, x, dt), down(m, p), move(m, p), up(m, p) }. m.end(puan 0..1) oyunu bitirir.
 import { sfx, vibe } from './audio.js';
+import { own } from './util.js';
 
 const INK = '#2b1a2b', RED = '#f0432e', YEL = '#ffc61a', TEAL = '#18a79b', BLUE = '#3b8cf0', W = '#fffaf0', TAU = Math.PI * 2, S = 360;
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -185,18 +186,18 @@ export class Mini {
   img(k) { let i = this.imgs[k]; if (!i) { i = this.imgs[k] = new Image(); i.src = this.src(k); } return i; }
   // Oyunu açar, puanı (0..1) ya da geçildiyse null döndürür
   open(kind, info = {}) {
-    const def = kind === 'kosu' ? run : G[kind]; if (!def || this.on) return Promise.resolve(null); this.on = true;
+    const def = kind === 'kosu' ? run : G[kind]; if (!def || this.on) return Promise.resolve(null); this.on = true; document.body.classList.add('mg');
     return new Promise(done => {
       const el = this.el; el.innerHTML = `<div class="box mb"><header class="sign"><h1>${kind === 'kablo' && info.modem ? 'Modemi bağla' : def.title}</h1><p>${def.hint}</p></header><div class="tb"${def.T ? '' : ' hidden'}><i></i></div><div class="cw"><canvas></canvas><div class="mres" hidden></div></div><button class="skip" data-m="skip">${kind === 'duello' ? 'Pes et' : kind === 'kosu' ? 'Bırak' : 'Oynamadan geç'}</button></div>`; el.hidden = false;
       const cv = el.querySelector('canvas'), x = cv.getContext('2d'), bar = el.querySelector('.tb i'), k = Math.min(2, devicePixelRatio || 1) * 1.1; cv.width = cv.height = Math.round(S * k); const pops = [], txts = []; let last = performance.now(), fin = null, raf;
       const m = { t: 0, T: def.T, shake: 0, img: k => this.img(k), titleEl: el.querySelector('h1'), best: info.best, sfx, text: (a, b, t, c) => txts.push({ x: clamp(a, 50, S - 50), y: b, t, c, a: 0 }), burst: (a, b, c, n) => { for (let i = 0; i < n; i++) { const q = rnd(0, TAU), v = rnd(60, 220); pops.push({ x: a, y: b, vx: Math.cos(q) * v, vy: Math.sin(q) * v - 60, r: rnd(3, 8), c, a: 0, l: rnd(.3, .6) }); } }, end: s => { if (fin != null) return; fin = s; finish(); } };
-      const close = v => { cancelAnimationFrame(raf); this.on = false; el.hidden = true; el.innerHTML = ''; done(v); };
+      const close = v => { cancelAnimationFrame(raf); this.on = false; document.body.classList.remove('mg'); el.hidden = true; el.innerHTML = ''; done(v); };
       const finish = () => {
         const [t, n] = kind === 'kosu' ? [fin + ' puan', fin > 150 ? 3 : fin > 70 ? 2 : 1] : def.res ? def.res(fin) : fin >= .95 ? ['MÜKEMMEL!', 3] : fin >= .6 ? ['GÜZEL!', 2] : ['İDARE EDER', 1];
         const r = el.querySelector('.mres'); r.innerHTML = `<b>${t}</b>${n ? `<span>${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}" style="animation-delay:${i * .11}s"></i>`).join('')}</span>` : ''}`; r.hidden = false; el.querySelector('.skip').style.visibility = 'hidden'; sfx(n > 2 ? 'win' : n > 1 ? 'good' : n ? 'tap' : 'sad'); vibe(n > 2 ? [20, 40, 30] : 15); setTimeout(() => close(fin), kind === 'kosu' ? 1200 : 1000);
       };
       const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * S, y: (e.clientY - r.top) / r.height * S }; };
-      cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture?.(e.pointerId); if (fin == null) def.down?.(m, at(e)); }); cv.addEventListener('pointermove', e => { if (fin == null) for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) def.move?.(m, at(q)); }); for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (fin == null) def.up?.(m, at(e)); });
+      own(cv); cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture?.(e.pointerId); if (fin == null) def.down?.(m, at(e)); }); cv.addEventListener('pointermove', e => { if (fin == null) for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) def.move?.(m, at(q)); }); for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (fin == null) def.up?.(m, at(e)); });
       el.querySelector('.skip').addEventListener('click', () => { if (fin != null) return; fin = -1; close(kind === 'duello' ? 0 : kind === 'kosu' ? Math.floor(m.pts || 0) : null); });
       def.setup(m, info); this.m = m;
       const loop = now => {

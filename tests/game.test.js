@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, newState, loadState, DOOR, SERVE } from '../src/game.js';
 import * as D from '../src/data.js';
-import { playDay, shop } from './bot.mjs';
+import { playDay, shop, chat } from './bot.mjs';
+import { FRIENDS, CALLS, QUIZ, FEVERS, SEASONS, TALK_BY, seasonOf } from '../src/story.js';
+import { apply, bond, forecast, visit } from '../src/social.js';
 
 const run = (g, sec, fn) => { for (let t = 0; t < sec && g.phase !== 'summary'; t += .05) { g.update(.05); fn?.(g); } };
 const zero = () => Object.fromEntries(D.PART_KEYS.map(k => [k, 0]));
@@ -80,7 +82,7 @@ test('kombo sayılır, süresi dolunca biter; coşku dolunca Çılgın Saat aç�
   for (let i = 0; i < 6; i++) g.clean(g.addDirt('can', -1, -3.2), g.player);
   assert.equal(g.combo, 6); assert.equal(g.s.stats.bestCombo, 6); run(g, 8); assert.equal(g.combo, 0);
   assert.equal(g.startFever(), false); g.s.hype = 100; assert.equal(g.startFever(), true);
-  const m = g.s.money; g.gain(10, 'masa'); assert.equal(g.s.money, m + 20); run(g, D.FEVER_T + .2); assert.equal(g.fever, 0); assert.equal(g.s.hype, 0);
+  const m = g.s.money; g.gain(10, 'masa'); assert.equal(g.s.money, m + 20); let after = -1; g.on = k => { if (k === 'feverEnd') after = g.s.hype; }; run(g, D.FEVER_T + .2); assert.equal(g.fever, 0); assert.equal(after, 0);
 });
 
 test('tek seferde birden çok sipariş taşınır', () => {
@@ -136,6 +138,52 @@ test('günler birbirine benzemez: bütün olaylar görülmeden aynısı tekrar e
   g.on = (k, d) => { if (k === 'event' && !['kedi', 'final'].includes(d.type)) seen.push(d.type); };
   for (let d = 1; d <= 9; d++) { if (g.offer) g.pickCard(g.offer.find(k => k !== 'fare') || g.offer[0]); playDay(g, .7); shop(g); g.beginDay(); }
   assert.ok(new Set(seen).size >= 9, [...new Set(seen)].join());
+});
+
+test('müdavim hikâyesi: her sohbet bir bölüm ilerletir, sonunda hatıra verir', () => {
+  for (const id of Object.keys(FRIENDS)) for (const pick of [0, 1]) {
+    const g = quiet(); g.s.day = 9; g.s.plan = [];
+    for (let n = 1; n <= FRIENDS[id].ch.length; n++) {
+      g.customers = []; assert.ok(visit(g, id)); let gift; const c = g.customers[0];
+      run(g, 45, x => { if (x.canServe()) x.command('serve', null); if (c.talk) x.command('talk', c); if (x.dialog) { assert.ok(x.dialog.say && x.dialog.a && x.dialog.b); assert.ok(!/[{}]/.test(x.dialog.say + x.dialog.a + x.dialog.b)); const r = x.answer(pick); assert.ok(r.text && !/[{}]/.test(r.text)); gift = r.gift; } });
+      assert.equal(bond(g.s, id), n, id + ' bölüm ' + n); assert.equal(gift, n === FRIENDS[id].ch.length ? id : undefined); g.s.hour = 12; g.s.plan = []; if (g.ev) g.endEvent();
+    }
+    assert.ok(g.perk(id)); const h = new Game(loadState(JSON.parse(JSON.stringify(g)))); assert.ok(h.perk(id));
+  }
+});
+
+test('hatıralar işe yarıyor', () => {
+  const all = id => ({ [id]: { ch: 4, day: 1 } }), g = quiet(); const full = g.upgradeCost(g.s.pcs[0], 'gpu', 1); g.s.friends = all('nuri'); assert.equal(g.upgradeCost(g.s.pcs[0], 'gpu', 1), Math.round(full * .9));
+  g.s.friends = all('melike'); g.s.plan = [{ type: 'fare', hour: 15 }, { type: 'telefon', hour: 16 }]; assert.deepEqual(forecast(g).map(x => x.name), [D.EVENTS.fare.name]); g.s.friends = {}; assert.equal(forecast(g).length, 0);
+});
+
+test('telefon: açılır, cevaplanır, açılmazsa susar; bütün seçimler sorunsuz', () => {
+  const g = quiet(); assert.ok(g.startEvent('telefon')); assert.ok(g.phone); g.command('phone', null); run(g, 5); assert.ok(g.dialog); assert.equal(g.phone, null); const r = g.answer(0); assert.ok(r.text && Array.isArray(r.got)); assert.equal(g.s.stats.calls, 1);
+  let missed = 0; g.on = k => { if (k === 'missed') missed++; }; g.startEvent('telefon'); run(g, 20); assert.equal(missed, 1); assert.equal(g.phone, null);
+  for (const [id, c] of Object.entries(CALLS)) for (const i of [0, 1]) for (let k = 0; k < 6; k++) { const h = quiet({ day: 9, level: 5 }); h.startEvent('telefon', { id }); h.command('phone', null); run(h, 5); assert.equal(h.dialog?.say, c.say, id); const q = h.answer(i); assert.ok(q.text, id); run(h, 3); assert.ok(Number.isFinite(h.s.money) && h.s.rep <= 5); }
+});
+
+test('radyo yarışması: üç doğruya büyük ödül, yanlışta biter', () => {
+  const play = right => { const g = quiet({ day: 5 }); g.startEvent('telefon', { id: 'radyo' }); g.command('phone', null); run(g, 5); let r, n = 0; while (g.dialog) { const ok = g.dialog.qs[g.dialog.n][3]; r = g.answer(n < right ? ok : 1 - ok); n++; r.next?.(); } return [n, r, g]; };
+  const [n3, r3, g3] = play(3); assert.equal(n3, 3); assert.ok(r3.good && g3.boxes.length === 1); const [n1, r1, g1] = play(0); assert.equal(n1, 1); assert.equal(r1.good, false); assert.ok(g3.s.money > g1.s.money);
+  for (const q of QUIZ) assert.ok(q.length === 4 && (q[3] === 0 || q[3] === 1));
+});
+
+test('Çılgın Saat çeşitleri: hepsi sırayla gelir, gün içinde katlanır', () => {
+  const g = quiet(), kinds = [], mul = []; g.on = (k, d) => { if (k === 'fever') { kinds.push(d.kind); mul.push(d.mul); } };
+  for (let i = 0; i < 6; i++) { g.s.hype = 100; g.s.hour = 12; g.addDirt('can', -1, -3.2); assert.ok(g.startFever()); run(g, D.FEVER_T + .2); }
+  assert.deepEqual([...kinds].sort(), Object.keys(FEVERS).sort()); assert.equal(kinds[0], 'disko'); assert.deepEqual(mul.slice(0, 4), [2, 3, 4, 4]);
+  const a = quiet(); a.addHype(20); const b = quiet(); b.dayStats.fever = 2; b.addHype(20); assert.ok(a.s.hype > b.s.hype);
+});
+
+test('takvim: sezonlar doğru günlerde, şapkaları var', () => {
+  const at = (m, d, y = 2026) => seasonOf(new Date(y, m - 1, d, 12));
+  assert.equal(at(12, 29), 'yilbasi'); assert.equal(at(1, 3), 'yilbasi'); assert.equal(at(2, 14), 'sevgili'); assert.equal(at(10, 29), 'ulusal'); assert.equal(at(3, 10, 2027), 'bayram'); assert.equal(at(7, 5), null);
+  for (const s of Object.values(SEASONS)) assert.ok(D.HATS[s.hat]?.how); for (const k of Object.keys(D.CUSTOMERS)) if (TALK_BY[k]) assert.ok(TALK_BY[k].length > 2);
+});
+
+test('çizilen poster kaydedilir ve görevi tamamlar', () => {
+  const g = quiet(); g.setArt('abc'); assert.equal(g.questValue({ stat: 'art' }), 1); assert.equal(loadState(JSON.parse(JSON.stringify(g))).art, 'abc'); g.setArt(''); assert.equal(g.s.art, null);
 });
 
 test('tempo ve denge: bot 25 gün oynar', () => {

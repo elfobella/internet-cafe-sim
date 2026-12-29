@@ -60,6 +60,8 @@ export const CUSTOMERS = {
   cocuk:   { name: 'Afacan', games: ['blok', 'futbol'], fps: 40, gear: .08, mess: 1, pay: .8, dur: [.8, 1.6], w: 3, lvl: 1 },
   ofis:    { name: 'Ofis çalışanı', games: ['sosyal', 'okey'], fps: 30, gear: .3, mess: .2, pay: 1.2, dur: [.7, 1.5], w: 2, lvl: 2 },
   oyuncu:  { name: 'Oyuncu', games: ['kontra', 'futbol', 'lig', 'soygun'], fps: 90, gear: .45, mess: .5, pay: 1.2, dur: [1.6, 3.2], w: 4, lvl: 3 },
+  nine:    { name: 'Oyuncu nine', games: ['lig', 'blok'], fps: 55, gear: .35, mess: .15, pay: 1.35, dur: [1.4, 2.8], w: 1.6, lvl: 4 },
+  turist:  { name: 'Turist', games: ['sosyal', 'futbol'], fps: 35, gear: .25, mess: .3, pay: 1.9, dur: [.6, 1.3], w: 1.6, lvl: 5 },
   yayinci: { name: 'Yayıncı', games: ['soygun', 'neon'], fps: 75, gear: .7, mess: .35, pay: 1.6, dur: [1.8, 3.4], w: 2, lvl: 6 },
   espor:   { name: 'E-sporcu', games: ['kontra', 'lig'], fps: 200, gear: .78, mess: .2, pay: 1.7, dur: [2, 3.6], w: 2, lvl: 8 },
 };
@@ -101,7 +103,7 @@ export const LOOKS = {
     lamine: { name: 'Meşe laminat', price: 450, amb: 3, lvl: 1 },
     dama:   { name: 'Damalı karo', price: 700, amb: 4, lvl: 2 },
     hali:   { name: 'Petek halı', price: 1400, amb: 6, lvl: 4 },
-    mermer: { name: 'Siyah mermer', price: 3600, amb: 9, lvl: 6 },
+    mermer: { name: 'İtalyan mermeri', price: 3600, amb: 9, lvl: 6 },
     neon:   { name: 'Neon ızgara', price: 7500, amb: 13, lvl: 8 } } },
   wall: { label: 'Duvar', items: {
     eski:   { name: 'Dökülen sıva', price: 0, amb: 0, lvl: 1 },
@@ -263,8 +265,11 @@ export const QUESTS = [
   { text: 'İşleri peş peşe yap: 5’li kombo', n: 5, stat: 'bestCombo', reward: 150 },
   { text: 'Kediyi sev', n: 1, stat: 'pets', reward: 100, hint: 'cat' },
   { text: 'Yeni bir bilgisayar kur', n: 4, stat: 'pcs', reward: 250, hint: 'slot', tab: 'pc' },
+  { text: 'Dükkânın posterini kendin çiz', n: 1, stat: 'art', reward: 250, act: 'art' },
   { text: 'Barı doldur, Çılgın Saat’i başlat', n: 1, stat: 'fever', reward: 250 },
+  { text: 'Tezgâhta çalan telefonu aç', n: 1, stat: 'calls', reward: 200, hint: 'phone' },
   { text: 'Duvar ya da zemini yenile', n: 1, stat: 'looks', reward: 250, tab: 'kafe' },
+  { text: 'Bir müdavimin derdini dinle', n: 1, stat: 'talks', reward: 250, hint: 'friend' },
   { text: 'Oynayan 3 müşteriye gaz ver', n: 3, stat: 'cheers', reward: 250 },
   { text: 'Bozulan 2 bilgisayarı onar', n: 2, stat: 'repaired', reward: 300, hint: 'fault' },
   { text: 'İlk çalışanını işe al', n: 1, stat: 'staff', reward: 400, tab: 'ekip' },
@@ -273,6 +278,7 @@ export const QUESTS = [
   { text: 'İçecek dolabı al', n: 1, stat: 'dolap', reward: 400, tab: 'mutfak' },
   { text: '15’li kombo yap', n: 15, stat: 'bestCombo', reward: 600 },
   { text: '3 süs eşyası al', n: 3, stat: 'decor', reward: 600, tab: 'kafe' },
+  { text: 'Bir müdavimin hikâyesini bitir', n: 1, stat: 'gifts', reward: 900, tab: 'isletme' },
   { text: 'Bir masada parça setini tamamla', n: 1, stat: 'sets', reward: 700, tab: 'pc' },
   { text: 'Robot süpürge al', n: 1, stat: 'robot', reward: 500, tab: 'kafe' },
   { text: '4 yıldıza ulaş', n: 4, stat: 'rep', reward: 1000 },
@@ -284,6 +290,7 @@ export const QUESTS = [
   { text: 'Mahalle sıralamasında ilk 3’e gir', n: 1, stat: 'top3', reward: 3000, tab: 'isletme' },
   { text: 'Efsane seviye bir ekran kartı tak', n: 4, stat: 'bestGpu', reward: 3000, tab: 'pc' },
   { text: 'Yan dükkânı satın al', n: 2, stat: 'stage', reward: 6000, tab: 'kafe' },
+  { text: 'Altı müdavimin hatırasını da topla', n: 6, stat: 'gifts', reward: 6000, tab: 'isletme' },
   { text: 'Mahallenin bir numarası ol', n: 1, stat: 'top1', reward: 8000, tab: 'isletme' },
   { text: '28 bilgisayarla salonu doldur', n: 28, stat: 'pcs', reward: 15000, tab: 'pc' },
 ];
@@ -333,6 +340,10 @@ export const HATS = {
   korsan: { name: 'Korsan şapkası', price: 0, how: 'Sürpriz kutudan çıkar' },
   tavuk:  { name: 'Tavuk', price: 0, how: 'Sürpriz kutudan çıkar' },
   uzay:   { name: 'Astronot kaskı', price: 0, how: 'Uzaylı müşteriyi memnun et' },
+  noel:   { name: 'Noel Baba şapkası', price: 0, how: 'Yılbaşında oyna' },
+  kalp:   { name: 'Kalpli taç', price: 0, how: 'Sevgililer Günü’nde oyna' },
+  seker:  { name: 'Bayram şekeri', price: 0, how: 'Bayramda oyna' },
+  kirmizi:{ name: 'Kırmızı beyaz kasket', price: 0, how: 'Millî bayramda oyna' },
   tac:    { name: 'Kral tacı', price: 12000 },
 };
 export const RIDES = {

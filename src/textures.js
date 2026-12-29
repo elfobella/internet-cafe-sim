@@ -20,15 +20,22 @@ export const FLOOR = { // bir döşeme = 2 m
   lamine(x) { for (let r = 0; r < 8; r++) { let p = -((r * 97) % 200); while (p < 512) { const k = R() * 26; x.fillStyle = `rgb(${214 + k},${152 + k},${92 + k * .8})`; x.fillRect(p + 1, r * 64 + 1, 198, 62); x.strokeStyle = 'rgba(120,75,35,.2)'; for (let i = 0; i < 3; i++) { const y = r * 64 + 12 + i * 18; x.beginPath(); x.moveTo(p, y); x.bezierCurveTo(p + 60, y + R() * 12 - 6, p + 130, y + R() * 12 - 6, p + 198, y); x.stroke(); } p += 200; } } },
   dama(x) { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#fbf3e0' : '#e2574a'; x.fillRect(i * 128, j * 128, 128, 128); } x.strokeStyle = 'rgba(0,0,0,.16)'; for (let i = 0; i <= 4; i++) { x.strokeRect(i * 128, -5, 128, 530); x.strokeRect(-5, i * 128, 530, 128); } noise(x, 512, 512, 400, .04); },
   hali(x) {
-    x.fillStyle = '#2c3f66'; x.fillRect(0, 0, 512, 512); const h = 512 / 6, w = 512 / 6;
+    x.fillStyle = '#4a78bd'; x.fillRect(0, 0, 512, 512); const h = 512 / 6, w = 512 / 6;
     for (let j = -1; j < 8; j++) for (let i = -1; i < 7; i++) {
       const cx = i * w + (j % 2 ? w / 2 : 0), cy = j * h, k = (((i * 7 + (j % 6) * 5) % 9) + 9) % 9; x.beginPath(); for (let a = 0; a < 6; a++) { const t = a * Math.PI / 3 + Math.PI / 6; x.lineTo(cx + Math.cos(t) * 43, cy + Math.sin(t) * 43); } x.closePath();
-      x.fillStyle = k === 4 ? '#18a79b' : k === 1 ? '#ffb12e' : ['#35497a', '#2f4270', '#3c5286'][((i + j) % 3 + 3) % 3]; x.fill();
+      x.fillStyle = k === 4 ? '#7fdcc4' : k === 1 ? '#ffd166' : ['#6c9fe0', '#5f92d6', '#7aabe8'][((i + j) % 3 + 3) % 3]; x.fill();
     }
-    noise(x, 512, 512, 1600, .04);
+    noise(x, 512, 512, 1600, .035);
   },
-  mermer(x) { for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { x.fillStyle = '#24262c'; x.fillRect(i * 256, j * 256, 256, 256); x.save(); x.beginPath(); x.rect(i * 256 + 2, j * 256 + 2, 252, 252); x.clip(); for (let k = 0; k < 7; k++) { x.strokeStyle = `rgba(230,215,190,${.1 + R() * .35})`; x.lineWidth = .6 + R() * 2.4; let p = i * 256 + R() * 256, q = j * 256 - 10; x.beginPath(); x.moveTo(p, q); for (let m = 0; m < 9; m++) x.lineTo(p += R() * 70 - 30, q += 34); x.stroke(); } x.restore(); x.strokeStyle = '#111216'; x.lineWidth = 3; x.strokeRect(i * 256, j * 256, 256, 256); } },
-  neon(x) { x.fillStyle = '#2a3442'; x.fillRect(0, 0, 512, 512); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#313d4d' : '#2a3442'; x.fillRect(i * 128, j * 128, 128, 128); } for (const [w, a] of [[16, .1], [8, .25], [2.5, 1]]) { x.strokeStyle = `rgba(40,235,205,${a})`; x.lineWidth = w; for (const p of [0, 256, 512]) { x.beginPath(); x.moveTo(p, 0); x.lineTo(p, 512); x.moveTo(0, p); x.lineTo(512, p); x.stroke(); } x.strokeStyle = `rgba(255,120,40,${a})`; x.strokeRect(80, 80, 96, 96); x.strokeRect(336, 336, 96, 96); } },
+  mermer(x) { // açık mermer, altın derz, köşelerde koyu baklava
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+      const X = i * 256, Y = j * 256; x.fillStyle = (i + j) % 2 ? '#e8e0ee' : '#fbf6f0'; x.fillRect(X, Y, 256, 256); x.save(); x.beginPath(); x.rect(X, Y, 256, 256); x.clip();
+      for (let k = 0; k < 5; k++) { let p = X + R() * 256, q = Y - 10; for (const [lw, a] of [[9, .1], [2.2, .3]]) { x.strokeStyle = `rgba(150,130,175,${a})`; x.lineWidth = lw; x.beginPath(); x.moveTo(p, q); for (let m = 0; m < 6; m++) x.lineTo(p + Math.sin(k * 3 + m * 1.7) * 46, q + (m + 1) * 48); x.stroke(); } } x.restore();
+    }
+    x.strokeStyle = '#e2b95a'; x.lineWidth = 5; for (const p of [0, 256, 512]) { x.beginPath(); x.moveTo(p, 0); x.lineTo(p, 512); x.moveTo(0, p); x.lineTo(512, p); x.stroke(); }
+    for (const a of [0, 256, 512]) for (const b of [0, 256, 512]) { x.save(); x.translate(a, b); x.rotate(Math.PI / 4); x.fillStyle = '#e2b95a'; x.fillRect(-29, -29, 58, 58); x.fillStyle = '#5b4a72'; x.fillRect(-23, -23, 46, 46); x.restore(); }
+  },
+  neon(x) { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#6a5cc0' : '#5d4fb0'; x.fillRect(i * 128, j * 128, 128, 128); } for (const [w, a] of [[18, .16], [9, .35], [3.5, 1]]) { x.strokeStyle = `rgba(90,250,230,${a})`; x.lineWidth = w; for (const p of [0, 256, 512]) { x.beginPath(); x.moveTo(p, 0); x.lineTo(p, 512); x.moveTo(0, p); x.lineTo(512, p); x.stroke(); } x.strokeStyle = `rgba(255,140,210,${a})`; x.strokeRect(80, 80, 96, 96); x.strokeRect(336, 336, 96, 96); } },
 };
 export const WALL = { // 512 = 2.7 m yükseklik, 2.7 m genişlik
   eski(x) { // üstü krem, altı resmî daire yeşili, yer yer dökülmüş
@@ -74,6 +81,21 @@ export function screenAtlas() {
   const t = tex(c); t.generateMipmaps = true; return t;
 }
 export function atlasUV(cell, frame, u, v) { const n = cell * 2 + frame, a = n % 8, b = n / 8 | 0, m = .006; return [(a + m + u * (1 - 2 * m)) / 8, 1 - (b + m + (1 - v) * (1 - 2 * m)) / 4]; }
+
+// Boş ekranlar: oyuncunun çizimi varsa ekran koruyucu gibi gezinir. Poster 3:4, ekran geniş olduğundan dokuda dar çizilir.
+let idle0;
+export function idleCell(t, art) {
+  const S = 256, x = t.image.getContext('2d'), X = (CELL.idle * 2 % 8) * S, Y = (CELL.idle * 2 >> 3) * S;
+  if (!idle0) { const [k, y] = cv(S * 2, S); y.drawImage(t.image, X, Y, S * 2, S, 0, 0, S * 2, S); idle0 = k; }
+  x.save(); x.imageSmoothingEnabled = false;
+  for (const f of [0, 1]) { const a = X + f * S; if (!art) { x.drawImage(idle0, f * S, 0, S, S, a, Y, S, S); continue; } x.fillStyle = f ? '#6a3fb8' : '#18a79b'; x.fillRect(a, Y, S, S); x.fillStyle = 'rgba(255,255,255,.14)'; for (let i = 0; i < 5; i++) x.fillRect(a, Y + 10 + i * 52, S, 20); x.fillStyle = '#2b1a2b'; x.fillRect(a + 18 + f * 106, Y + 9, 114, 238); x.drawImage(art, a + 23 + f * 106, Y + 16, 104, 224); }
+  x.restore(); t.needsUpdate = true;
+}
+// Ay yıldızlı bayrak, resmî ölçülerle (G = boy)
+export function bayrak() {
+  const G = 256, [c, x] = cv(G * 1.5, G); x.fillStyle = '#e30a17'; x.fillRect(0, 0, G * 1.5, G); const o = (a, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(a * G, G / 2, r * G, 0, 7); x.fill(); };
+  o(.5, .25, '#fff'); o(.5625, .2, '#e30a17'); x.fillStyle = '#fff'; x.beginPath(); for (let i = 0; i < 10; i++) { const r = (i % 2 ? .0477 : .125) * G, a = Math.PI + i * Math.PI / 5; x.lineTo(.8208 * G + Math.cos(a) * r, G / 2 + Math.sin(a) * r); } x.fill(); return tex(c);
+}
 
 export function signTex(name, neon) {
   const [c, x] = cv(1024, neon ? 256 : 192), h = c.height; const t = tex(c);

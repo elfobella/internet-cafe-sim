@@ -1,11 +1,14 @@
 // Oyunun mantığı. Ekrandan bağımsız çalışır (testler ve bot da bunu kullanır).
 import * as D from './data.js';
 import { Nav } from './nav.js';
-import { clamp, rnd, pick, dist, shuffle, DOOR, SERVE, CHECKIN, PAYSPOT, MODEM, FUSE, STATION, ATARI } from './util.js';
+import { clamp, rnd, pick, dist, shuffle, DOOR, SERVE, CHECKIN, PAYSPOT, MODEM, FUSE, STATION, ATARI, PHONE } from './util.js';
 import { EV, FINISH, stepGuest, planDay } from './events.js';
 import { makeCat, stepCat, petCat, addMouse, stepMouse, makeRobot, stepRobot } from './critters.js';
+import { perk, talkTo, stepFriend, stepPhone, pickUp, answer, apply, nameOf } from './social.js';
+import { FEVERS, TALK_BY, TALK_ART, SEASONS } from './story.js';
 
 export * from './util.js';
+export { nameOf };
 const { PARTS, PART_KEYS, GAMES, CUSTOMERS, FOOD, EQUIP, LOOKS, DECOR, INFRA, STAFF, SKILLS, STAGES, DESKS, QUESTS, HATS, RIDES } = D;
 const QUEUE_MAX = 6, SAVE_VERSION = 2;
 const CLEAN_T = { mud: .5, wrapper: .28, can: .28, crumbs: .4, spill: .7, desk: .5 };
@@ -28,7 +31,7 @@ export function newState() {
     quest: 0, stats: { served: 0, cleaned: 0, upgrades: 0, delivered: 0, repaired: 0, looks: 0, caught: 0, earned: 0, coins: 0, bestCombo: 0, pets: 0, fever: 0, cheers: 0, perfect: 0, star5: 0, mice: 0, boxes: 0, arcade: 0, duels: 0 },
     dirt: [], reviews: [], history: [], tournament: 0, tourCool: 0,
     hype: 0, card: null, goals: [], goalBox: false, plan: null, seen: {}, met: {}, cat: null, cups: 0, arcadeLeft: 3,
-    hats: ['yok'], hat: 'yok', rides: ['yok'], ride: 'yok',
+    hats: ['yok'], hat: 'yok', rides: ['yok'], ride: 'yok', friends: {}, story: {}, calls: {}, art: null, bag: [], seasons: {},
     set: { sound: true, music: true, shadows: true, speed: 1, mini: true, haptic: true },
   };
 }
@@ -61,7 +64,7 @@ export class Game {
     this.nav = new Nav();
     this.customers = []; this.staff = []; this.dirt = []; this.coins = []; this.mice = []; this.boxes = [];
     this.phase = 'open'; // open | closing | summary
-    this.spawnT = 2; this.ev = null; this.combo = 0; this.comboT = 0; this.comboMax = 1; this.fever = 0; this.feverMax = 1; this.sayT = 3;
+    this.spawnT = 2; this.ev = null; this.combo = 0; this.comboT = 0; this.comboMax = 1; this.fever = 0; this.feverMax = 1; this.feverKind = 'disko'; this.feverMul = 2; this.sayT = 3; this.phone = null; this.dialog = null; this.season = null;
     this.player = this.worker('player', SERVE.x, SERVE.z);
     this.queueTasks = []; this.joy = null; this.cat = null; this.robot = null;
     this.layout();
@@ -86,6 +89,14 @@ export class Game {
   userOf(pc) { return this.customers.find(c => c.pc === pc); }
   get roomArea() { const s = STAGES[this.s.stage]; return (D.X_MAX - s.xMin) * -s.zMin; }
   get eventActive() { return this.ev?.type || null; }
+  perk(id) { return perk(this.s, id); }
+  is(kind) { return this.fever > 0 && this.feverKind === kind; } // süren Çılgın Saat bu çeşit mi
+  // Açık sohbetin düğmesi: 0 üstteki, 1 alttaki
+  answer(i) { return answer(this, i); }
+  reward(fx, at = this.player) { return apply(this, fx, at); }
+  setArt(a) { this.s.art = a || null; this.emit('art'); }
+  // Süslü günlerde o sezonun şapkası yılda bir kez hediye edilir
+  seasonGift(year) { const s = this.s, id = this.season, k = id + year; if (!id || s.seasons[k]) return null; s.seasons[k] = 1; const hat = SEASONS[id].hat; if (s.hats.includes(hat)) return null; s.hats.push(hat); return hat; }
   get atariSpot() { const x = STAGES[this.s.stage].xMin + ATARI.x; return { x, z: ATARI.z }; }
 
   layout() {
@@ -189,7 +200,7 @@ export class Game {
 
   // ---------- para, seviye, hedef, görev ----------
   gain(n, kind, at, quiet) {
-    n = Math.round(n * (this.fever > 0 && ['masa', 'mutfak', 'bahşiş', 'kombo'].includes(kind) ? 2 : 1)); if (!n) return 0;
+    if (this.fever > 0 && ['masa', 'mutfak', 'bahşiş', 'kombo'].includes(kind)) n *= this.feverMul * (this.is('retro') && kind === 'kombo' ? 2 : 1); n = Math.round(n); if (!n) return 0;
     this.s.money += n; this.s.stats.earned += n; this.today[kind] = (this.today[kind] || 0) + n; if (this.fever > 0) this.feverSum += n;
     this.emit('money', { n, at, kind, quiet }); return n;
   }
@@ -235,6 +246,8 @@ export class Game {
       case 'rep': return Math.floor(s.rep * 10) / 10;
       case 'stage': return s.stage;
       case 'places': return s.owned.place.length - 1;
+      case 'gifts': return Object.keys(s.friends).filter(k => this.perk(k)).length;
+      case 'art': return s.art ? 1 : 0;
       case 'top3': return this.rank <= 3 ? 1 : 0;
       case 'top1': return this.rank <= 1 ? 1 : 0;
       default: return s.stats[q.stat] || 0;
@@ -258,19 +271,22 @@ export class Game {
     this.addHype(1.9 + Math.min(n, 15) * .2); this.emit('combo', { n, bonus, at, kind });
   }
   addHype(n) {
-    const s = this.s; if (this.fever > 0) return; const was = s.hype; s.hype = clamp(s.hype + n * (n > 0 && s.card === 'kombo' ? 1.4 : 1), 0, 100);
+    const s = this.s; if (this.fever > 0) return; const was = s.hype; if (n > 0) n *= (s.card === 'kombo' ? 1.4 : 1) / (1 + .4 * (this.dayStats.fever || 0)); s.hype = clamp(s.hype + n, 0, 100); // aynı günün sonraki Çılgın Saatleri daha zor dolar ama daha çok kazandırır
     if (was < 100 && s.hype >= 100) this.emit('hypeFull');
   }
   startFever() {
     if (this.s.hype < 100 || this.fever > 0 || this.phase === 'summary') return false;
-    this.fever = this.feverMax = D.FEVER_T * (this.s.card === 'duble' ? 2 : 1); this.feverSum = 0; this.rainT = 0; this.bump('fever');
+    const s = this.s; if (!s.bag.length) { s.bag = shuffle(Object.keys(FEVERS)); if (!s.stats.fever) s.bag = ['disko', ...s.bag.filter(k => k !== 'disko')]; } // bütün çeşitler görülmeden aynısı gelmez
+    this.feverKind = s.bag.shift(); this.feverMul = 2 + Math.min(2, this.dayStats.fever || 0);
+    this.fever = this.feverMax = D.FEVER_T * (s.card === 'duble' ? 2 : 1); this.feverSum = 0; this.rainT = 0; this.bump('fever');
     for (const c of this.customers) { c.mood += 6; if (c.state === 'queue') c.waited *= .3; }
     if (this.phase === 'open') for (let i = 0; i < 3; i++) if (this.lineup.length < QUEUE_MAX) this.spawn();
-    this.emit('fever'); return true;
+    if (this.is('kopuk')) for (const d of [...this.dirt]) { this.dropCoins(d.x, d.kind === 'desk' ? d.z + standZ : d.z, 3 + s.level * 2, 1); this.clean(d, null); }
+    this.emit('fever', { kind: this.feverKind, mul: this.feverMul }); return true;
   }
   feverTick(dt) {
     this.fever -= dt; this.rainT -= dt;
-    if (this.rainT <= 0) { this.rainT = .55; const p = pick(this.s.pcs), d = DESKS[p.slot]; this.dropCoins(d.x + rnd(-.5, .5), d.z + 1.2, 2 + this.s.level, 1); }
+    if (this.rainT <= 0) { this.rainT = this.is('halay') ? .28 : .55; const p = pick(this.s.pcs), d = DESKS[p.slot]; this.dropCoins(d.x + rnd(-.5, .5), d.z + 1.2, 2 + this.s.level, 1); }
     if (this.fever <= 0) { this.fever = 0; this.s.hype = 0; this.emit('feverEnd', { sum: this.feverSum }); }
   }
 
@@ -284,12 +300,13 @@ export class Game {
   }
   collect(c, w) {
     const i = this.coins.indexOf(c); if (i < 0) return; this.coins.splice(i, 1);
-    const n = this.gain(c.n * (this.s.card === 'bahsis' ? 2 : 1), 'bahşiş', c, 1); this.bump('coins');
+    const n = this.gain(c.n * (this.s.card === 'bahsis' ? 2 : 1) * (this.is('kafa') ? 2 : 1), 'bahşiş', c, 1); this.bump('coins');
     if (w === this.player) { this.addHype(1); if (this.combo) this.comboT = Math.min(this.comboMax, this.comboT + 1); }
     this.emit('coin', { c, w, n });
   }
   coinTick(dt) {
-    for (const c of [...this.coins]) { c.t += dt; if (c.t > c.life) { this.coins.splice(this.coins.indexOf(c), 1); continue; } if (c.t > .45 && dist(c, this.player) < .85 + this.s.skills.miknatis * .4) this.collect(c, this.player); }
+    const fly = this.is('uzay'), p = this.player;
+    for (const c of [...this.coins]) { c.t += dt; if (fly && c.t > .45) { const d = dist(c, p) || 1, q = Math.min(d, 9 * dt); c.x += (p.x - c.x) / d * q; c.z += (p.z - c.z) / d * q; } if (c.t > c.life) { this.coins.splice(this.coins.indexOf(c), 1); continue; } if (c.t > .45 && dist(c, this.player) < .85 + this.s.skills.miknatis * .4) this.collect(c, this.player); }
   }
   addBox(x, z, sky) { if (!this.nav.free(x, z)) { const [a, b] = this.nav.nearestFree(...this.nav.cell(x, z)); x = -9.6 + (a + .5) * .3; z = -14.6 + (b + .5) * .3; } const b = { id: uid++, x, z, sky: !!sky, t: 0 }; this.boxes.push(b); this.emit('box', { b }); return b; }
   openBox(b) {
@@ -317,7 +334,7 @@ export class Game {
     const n = Math.round(score * 3); const l = shuffle(PART_KEYS.filter(k => pc.parts[k] < 1)).slice(0, n); for (const k of l) pc.parts[k] = 1;
     if (l.length) { this.refreshPrice(); this.emit('pcs', { pc }); } return l;
   }
-  upgradeCost(pc, key, tier) { return Math.round(PARTS[key].tiers[tier].price - PARTS[key].tiers[pc.parts[key]].price * D.REFUND); }
+  upgradeCost(pc, key, tier) { return Math.round((PARTS[key].tiers[tier].price - PARTS[key].tiers[pc.parts[key]].price * D.REFUND) * (this.perk('nuri') ? .9 : 1)); }
   upgrade(pc, key, tier) {
     if (tier <= pc.parts[key] || D.TIER_LEVEL[tier] > this.s.level) return false;
     if (!this.spend(this.upgradeCost(pc, key, tier), 'yatırım')) return false;
@@ -390,7 +407,7 @@ export class Game {
     const s = this.s;
     this.today = {}; this.dayStats = { served: 0, lost: 0, ratings: [], cleaned: 0 };
     if (!resume) { s.day++; s.hour = D.OPEN_HOUR; if (s.tournament) s.tournament--; if (s.tourCool) s.tourCool--; s.card = null; s.goals = []; s.plan = null; s.arcadeLeft = 3; }
-    this.phase = 'open'; this.spawnT = .5; if (this.ev) this.endEvent(); this.fever = 0; this.combo = 0; this.coins = []; this.mice = []; this.boxes = []; this.closeHour = D.CLOSE_HOUR;
+    this.phase = 'open'; this.spawnT = .5; if (this.ev) this.endEvent(); this.fever = 0; this.phone = null; this.dialog = null; this.combo = 0; this.coins = []; this.mice = []; this.boxes = []; this.closeHour = D.CLOSE_HOUR;
     for (const w of [this.player, ...this.staff]) { this.release(w); w.tray = []; }
     this.rain = s.day > 1 && s.looks.place !== 'uzay' && (s.looks.place === 'kis' || Math.random() < .2); // Karlı köyde yağmur yerine kar yağar
     this.offer = null; if (!s.card && s.day > 1 && s.hour <= D.OPEN_HOUR) this.offerCards();
@@ -425,7 +442,7 @@ export class Game {
   }
   endDay() {
     if (this.fever > 0) { this.fever = 0; this.s.hype = 0; this.emit('feverEnd', { sum: this.feverSum }); }
-    if (this.ev) this.endEvent(); for (const c of [...this.coins]) this.collect(c, null);
+    if (this.ev) this.endEvent(); this.phone = null; this.dialog = null; for (const c of [...this.coins]) this.collect(c, null);
     this.phase = 'summary'; const b = this.bills(), s = this.s, was = s.rankWas ?? this.rank, r = this.dayStats.ratings, avg = r.length ? r.reduce((a, x) => a + x, 0) / r.length : 0;
     // Günün notu
     const goals = s.goals.filter(q => q.have >= q.n).length, all = this.dayStats.served + this.dayStats.lost;
@@ -453,7 +470,7 @@ export class Game {
     const w = ([k, c]) => {
       let v = c.w; const best = Math.max(0, ...s.pcs.map(p => p.parts.gpu)), kid = k === 'ogrenci' || k === 'cocuk';
       if (['oyuncu', 'yayinci', 'espor'].includes(k)) v *= .35 + best * .4;
-      if (k === 'espor' && s.decor.includes('kupa')) v *= 2;
+      if (k === 'espor' && s.decor.includes('kupa')) v *= 2; if ((k === 'espor' || k === 'oyuncu') && this.perk('deniz')) v *= 1.6;
       if (s.tournament && ['oyuncu', 'espor'].includes(k)) v *= 2;
       if (this.ev?.type === 'okul' && kid) v *= 5; if (s.card === 'okul' && kid) v *= 3.5;
       return v;
@@ -495,7 +512,7 @@ export class Game {
   checkin(w) {
     const c = this.canServe(); if (!c) return false;
     this.seatAt(c, this.bestPC(c)); this.bump('served'); this.xp(6);
-    const s = this.s; if (!s.met[c.type]) { this.emit('met', { c }); this.xp(10); } s.met[c.type] = (s.met[c.type] || 0) + 1;
+    const s = this.s; if (c.who) { this.emit('served', { c, w }); if (w === this.player) this.score('serve', c); return true; } if (!s.met[c.type]) { this.emit('met', { c }); this.xp(10); } s.met[c.type] = (s.met[c.type] || 0) + 1;
     this.emit('served', { c, w }); if (w === this.player) this.score('serve', c); return true;
   }
   leave(c, how) {
@@ -508,7 +525,7 @@ export class Game {
     s.rep = clamp(s.rep + (clamp(v / 20, .5, 5) - s.rep) * (s.stats.served < 20 ? .05 : .035), .5, 5);
     this.dayStats.ratings.push(stars); if (stars === 5) this.bump('star5'); this.addHype(stars > 3 ? 1.5 : stars < 3 ? -3 : 0);
     const text = pick(D.COMMENTS[v >= 82 ? 'great' : v >= 62 ? 'good' : why || 'good']);
-    s.reviews.unshift({ who: D.who(c.type).name, stars, text, day: s.day }); s.reviews.length = Math.min(s.reviews.length, 20);
+    s.reviews.unshift({ who: nameOf(c), stars, text, day: s.day }); s.reviews.length = Math.min(s.reviews.length, 20);
     this.emit('review', { c, stars, text });
   }
   giveUp(c, why) { this.dayStats.lost++; this.addHype(-6); if (why !== 'wait' || Math.random() < .4) this.rate_(c, 20 + Math.random() * 14, why); this.emit('giveUp', { c, why }); this.leave(c, 'angry'); }
@@ -522,7 +539,7 @@ export class Game {
     this.emit('need', { c });
   }
   newNeed(c) {
-    if (c.special || c.hack || c.mom) return; const left = c.stayH - c.playedH, o = [];
+    if (c.special || c.hack || c.mom || c.talk) return; const left = c.stayH - c.playedH, o = [];
     if (left > .35) o.push('order', 'order', 'order', ...(this.s.card === 'cay' ? ['order', 'order', 'order'] : []));
     if (FUN.includes(c.game) && this.s.stats.delivered > 0) o.push('gaz', 'gaz'); if (['amca', 'ofis'].includes(c.type) && c.playedH > .4 && this.s.day > 1) o.push('uyku');
     if (Math.random() < .8 && o.length) this.ask(c, pick(o)); else c.needT = rnd(3, 7);
@@ -545,7 +562,7 @@ export class Game {
     if (Math.random() < t.mess * .5 + (c.ate ? .3 : 0) && !this.dirt.some(x => x.pc === pc.slot)) this.addDirt('desk', d.x, d.z, pc.slot);
     c.pc = null; c.x = d.x; c.z = d.z + standZ;
     if (FINISH[c.special]) { this.rate_(c, v, why); return FINISH[c.special](this, c, pc); }
-    const kid = c.type === 'ogrenci' || c.type === 'cocuk', tip = v > 60 ? c.bill * (v - 60) / 100 * (.6 + this.s.skills.dil * .24) * (this.s.card === 'okul' && kid ? 2 : 1) + 3 : 0;
+    const kid = c.type === 'ogrenci' || c.type === 'cocuk', tip = v > 60 ? c.bill * (v - 60) / 100 * (.6 + this.s.skills.dil * .24) * (this.s.card === 'okul' && kid ? 2 : 1) * (c.friend ? 2 : 1) + 3 : 0;
     if (tip) this.dropCoins(c.x, c.z, tip, clamp(Math.ceil(tip / (5 + this.s.level * 2.5)), 1, 5));
     const g = this.s.infra.guvenlik;
     if (g < 2 && this.s.day > 1 && v < 55 && Math.random() < (g ? .05 : .13)) { this.rate_(c, v, why); this.leave(c, 'dash'); return; }
@@ -555,7 +572,7 @@ export class Game {
 
   // ---------- kir ----------
   addDirt(kind, x, z, pc = null, silent) {
-    if (this.dirt.length >= 40) return;
+    if (this.dirt.length >= 40 || (this.is('kopuk') && !silent)) return;
     const s = STAGES[this.s.stage];
     if (kind !== 'desk') { x = clamp(x, s.xMin + .4, D.X_MAX - .7); z = clamp(z, s.zMin + .4, -.4); if (!this.nav.free(x, z)) return; }
     const d = { id: uid++, kind, x, z, pc: kind === 'desk' ? pc : null, ry: Math.random() * 6.28, w: 0 };
@@ -594,9 +611,9 @@ export class Game {
   }
 
   // ---------- olaylar ----------
-  startEvent(type) {
+  startEvent(type, p = {}) {
     const E = EV[type]; if (!E) return false; const e = { type, t: 0, T: D.EVENTS[type]?.T || (type === 'final' ? 40 : 60) };
-    if (E.quick) { E.start(this, e); return true; } if (this.ev) this.endEvent();
+    if (E.quick) return E.start(this, e, p) !== false; if (this.ev) this.endEvent();
     this.ev = e; if (E.start(this, e) === false) { this.ev = null; return false; }
     this.s.seen ||= {}; this.s.seen[type] = (this.s.seen[type] || 0) + 1;
     this.emit('event', type === 'final' ? { type, name: 'Turnuva finali!', text: 'Rakibin geldi. Hazır olunca üstüne dokun.', icon: 'decor:kupa' } : { type, ...D.EVENTS[type] }); return true;
@@ -604,7 +621,7 @@ export class Game {
   endEvent(won) { const e = this.ev; if (!e) return; EV[e.type].end?.(this, e); this.ev = null; this.emit('eventEnd', { type: e.type, won: !!won }); }
   eventTick(dt) {
     const s = this.s, p = s.plan?.[0];
-    if (p && !this.ev && s.hour >= p.hour) { s.plan.shift(); if (!this.startEvent(p.type) && (p.try = (p.try || 0) + 1) < 5) { p.hour = s.hour + .5; s.plan.unshift(p); } }
+    if (p && !this.ev && s.hour >= p.hour) { s.plan.shift(); if (!this.startEvent(p.type, p) && (p.try = (p.try || 0) + 1) < 5) { p.hour = s.hour + .5; s.plan.unshift(p); } }
     const e = this.ev; if (!e) return; e.t += dt; EV[e.type].step?.(this, e, dt);
     if (this.ev === e && e.t > e.T && !e.over) { e.over = true; if (EV[e.type].timeout?.(this, e) !== 'wait') this.endEvent(); }
   }
@@ -653,6 +670,8 @@ export class Game {
       case 'box': S({ go: target, near: .75 }, { work: .25, face: target, anim: 'pet' }, { do: () => { this.openBox(target); this.score('box', target); } }); t.valid = () => this.boxes.includes(target); break;
       case 'fuse': S({ go: { x: 2.7, z: -3.55 } }, { mini: 'sigorta', work: 1, face: FUSE }, { do: (w, k) => this.outageFixed(w, k) }); t.valid = () => this.ev?.type === 'elektrik'; break;
       case 'modem': S({ go: { x: 2.7, z: -2.9 } }, { mini: 'kablo', info: { modem: 1 }, work: 1, face: MODEM }, { do: (w, k) => this.outageFixed(w, k) }); t.valid = () => this.ev?.type === 'internet'; break;
+      case 'talk': S({ go: () => this.approach(target.pc) }, { work: .12, face: () => DESKS[target.pc.slot] }, { do: () => talkTo(this, target) }); t.valid = () => target.talk && target.state === 'play' && !!target.pc; break;
+      case 'phone': S({ go: { x: 2.4, z: PHONE.z } }, { work: .15, face: PHONE }, { do: () => pickUp(this) }); t.valid = () => !!this.phone; break;
       case 'atari': S({ go: this.atariSpot }, { do: () => this.emit('arcade') }); t.valid = () => this.s.decor.includes('atari'); break;
       default: S({ go: target }); t.valid = () => true; // walk
     }
@@ -694,7 +713,7 @@ export class Game {
     const i = w.tray.findIndex(x => x.c === c && x.food === f), n = c.need; if (i >= 0) w.tray.splice(i, 1);
     if (n?.k !== 'order' || n.food !== f || (!n.free && !(this.s.stock[f] > 0))) return;
     if (!n.free) this.s.stock[f]--; this.needEnd(c, true); c.ate++; c.mood += 6; c.eatT = 3; c.trashy = FOOD[f].trash;
-    if (n.free) { if (this.ev?.type === 'dayi') this.ev.done++; } else this.gain(FOOD[f].sell * (this.s.card === 'cay' && f === 'cay' ? 3 : 1), 'mutfak', c);
+    if (n.free) { if (this.ev?.type === 'dayi') this.ev.done++; } else this.gain(FOOD[f].sell * (f === 'cay' ? (this.s.card === 'cay' ? 3 : 1) * (this.perk('cemal') ? 2 : 1) : 1), 'mutfak', c);
     this.bump('delivered'); this.xp(5); this.emit('food', { c, f }); if (w === this.player) this.score('deliver', c);
     if (this.s.stock[f] === 0) this.emit('toast', { text: FOOD[f].name + ' bitti. Mutfaktan stok al.' });
   }
@@ -810,13 +829,13 @@ export class Game {
         if (this.move(c, dt, c.speed)) { c.anim = 'idle'; c.ry += (Math.PI / 2 - c.ry) * Math.min(1, dt * 8); }
         c.close = Math.hypot(c.x - CHECKIN.x, c.z - CHECKIN.z) < 1.1;
         const s = this.s, pat = D.QUEUE_T * (s.decor.includes('tv') ? 1.3 : 1) * (s.decor.includes('sebil') ? 1.15 : 1) * (s.card === 'sabir' ? 2 : 1) * (s.stats.served < 4 ? 2.5 : 1);
-        if (!(this.fever > 0)) c.waited += dt; c.patience = clamp(1 - c.waited / pat, 0, 1);
+        if (!(this.fever > 0)) c.waited += dt * (c.who ? .5 : 1); c.patience = clamp(1 - c.waited / pat, 0, 1);
         if (c.waited > pat) this.giveUp(c, 'wait'); break;
       }
       case 'toSeat':
         if (this.move(c, dt, c.speed)) {
           const p = this.seat(c.pc); c.x = p.x; c.z = p.z; c.ry = Math.PI; c.state = 'play'; c.anim = 'sit';
-          const t = D.who(c.type); c.playedH = 0; c.stayH = rnd(...t.dur) * (.85 + this.gear(c.pc) * .45); this.emit('seat', { c });
+          const t = D.who(c.type); c.playedH = 0; c.stayH = c.friend ? 1.3 : rnd(...t.dur) * (.85 + this.gear(c.pc) * .45) * (t.fps > 45 && this.perk('zeynep') ? 1.2 : 1); this.emit('seat', { c });
         } break;
       case 'play': this.stepPlay(c, dt); break;
       case 'toPay': if (this.move(c, dt, c.speed)) { c.anim = 'idle'; c.ry = Math.PI / 2; c.payT = (c.payT || 0) + dt; if (c.payT > .4) this.pay(c); } break;
@@ -825,10 +844,11 @@ export class Game {
     }
   }
   stepPlay(c, dt) {
-    const n = c.need, t = D.who(c.type), s = this.s, still = c.mom || c.hack || n?.k === 'uyku' || n?.k === 'sure';
+    if (c.friend) stepFriend(this, c, dt);
+    const n = c.need, t = D.who(c.type), s = this.s, still = c.talk || c.mom || c.hack || n?.k === 'uyku' || n?.k === 'sure';
     c.anim = c.hidden ? 'hide' : n?.k === 'uyku' ? 'sleep' : c.cheerT > 0 ? 'cheer' : c.wokeT > 0 ? 'shock' : 'sit';
     const bad = c.pc.fault || !this.power;
-    if (bad) { c.faultT = (c.faultT || 0) + dt; c.mood -= dt * .7; if (!this.power) c.broke = true; if (c.faultT > 20 && !c.mom && !c.hack && !c.special) { this.giveUp(c, 'broken'); return; } }
+    if (bad) { c.faultT = (c.faultT || 0) + dt; c.mood -= dt * .7; if (!this.power) c.broke = true; if (c.faultT > 20 && !c.mom && !c.hack && !c.special && !c.talk) { this.giveUp(c, 'broken'); return; } }
     else { c.faultT = 0; if (!still) c.playedH += dt / D.HOUR_SEC; if (!this.online) c.mood -= dt * .5; }
     c.trashT -= dt;
     if (c.trashT <= 0) {
@@ -836,13 +856,14 @@ export class Game {
     }
     if (n) { n.t += dt; if (n.t > n.T) { this.needEnd(c, false); if (c.state !== 'play') return; } } else if (!bad && !c.special && (c.needT -= dt) <= 0) this.newNeed(c);
     if (s.hour >= D.CLOSE_HOUR || (c.playedH >= c.stayH && !(c.need?.k === 'order'))) {
-      if (!c.extended && !c.special && !c.hack && !c.mom && s.hour < D.LAST_ENTRY - .5 && Math.random() < .34) { c.extended = true; this.ask(c, 'sure'); } else if (c.need?.k !== 'sure' && !c.mom && !c.hack || s.hour >= D.CLOSE_HOUR + .4) this.finish(c);
+      if (!c.extended && !c.special && !c.who && !c.hack && !c.mom && s.hour < D.LAST_ENTRY - .5 && Math.random() < .34) { c.extended = true; this.ask(c, 'sure'); } else if (c.need?.k !== 'sure' && !c.mom && !c.hack || s.hour >= D.CLOSE_HOUR + .4) this.finish(c);
     }
   }
   chatter(dt) {
-    if ((this.sayT -= dt) > 0) return; this.sayT = rnd(2.2, 4.6); const c = pick(this.customers.filter(c => !c.special && (c.state === 'queue' || c.state === 'play'))); if (!c) return;
+    if ((this.sayT -= dt) > 0) return; this.sayT = rnd(2.2, 4.6); const c = pick(this.customers.filter(c => !c.special && !c.talk && (c.state === 'queue' || c.state === 'play'))); if (!c) return;
     if (c.state === 'queue') return this.say(c, c.patience < .45 ? 'wait' : 'queue'); const t = D.who(c.type), k = c.need?.k;
     if (k === 'uyku' || c.hidden) return; if (k === 'sure') return this.say(c, null, 1, '10 dakika daha usta!'); if (k === 'gaz') return this.say(c, null, 1, 'Gaz ver, alıyorum bu eli!');
+    const bad = c.pc.fault || !this.power || !this.online || c.fps < t.fps * .6; if (!bad && !(this.fever > 0) && this.cleanliness >= 45) { if (this.s.art && Math.random() < .06) return this.say(c, null, 1, pick(TALK_ART)); if (Math.random() < .5 && TALK_BY[c.type] && !c.who) return this.say(c, null, 1, pick(TALK_BY[c.type])); }
     this.say(c, c.pc.fault ? 'fault' : !this.power ? 'dark' : !this.online ? 'net' : this.fever > 0 ? 'fever' : c.fps < t.fps * .6 ? 'lag' : this.cleanliness < 45 ? 'dirt' : Math.random() < .3 && c.fps >= t.fps ? 'good' : 'play');
   }
 
@@ -864,7 +885,7 @@ export class Game {
     if (this.combo && !(this.fever > 0) && (this.comboT -= dt) <= 0) { this.emit('comboEnd', { n: this.combo }); this.combo = 0; }
     if (this.fever > 0) this.feverTick(dt);
     if (this.phase === 'open' || this.ev) this.eventTick(dt);
-    this.faultTick(dt); this.chatter(dt);
+    this.faultTick(dt); this.chatter(dt); stepPhone(this, dt);
     for (const c of [...this.customers]) this.stepCustomer(c, dt);
     this.customers = this.customers.filter(c => !c.gone);
     this.stepWorker(this.player, dt); for (const w of this.staff) this.stepWorker(w, dt);

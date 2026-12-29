@@ -11,9 +11,12 @@ export function choose(g) {
   if (g.mice[0]) return ['mouse', g.mice[0]];
   if (e?.c?.state === 'duel') return ['duel', e.c];
   if (g.canServe()) return ['serve', null];
+  if (g.quest?.stat === 'pets' && g.cat && g.cat.cool <= 0) return ['pet', g.cat];
   const broken = s.pcs.find(p => p.fault); if (broken) return ['repair', broken];
   const sleeper = g.customers.find(c => c.need?.k === 'uyku' && c.pc); if (sleeper) return ['wake', sleeper];
   const order = g.waiting().find(c => !g.taken('deliver', c) && (c.need.free || s.stock[c.need.food] > 0)); if (order) return ['deliver', order];
+  if (g.phone) return ['phone', null];
+  const friend = g.customers.find(c => c.talk && c.pc); if (friend) return ['talk', friend];
   if (g.boxes[0]) return ['box', g.boxes[0]];
   if (g.coins[0]) return ['walk', { x: g.coins[0].x, z: g.coins[0].z }];
   if (g.dirt[0]) return ['clean', g.dirt[0]];
@@ -23,7 +26,7 @@ export function choose(g) {
 // Parayı sırayla makul şeylere harcar
 export function shop(g) {
   const s = g.s, D_ = D;
-  while (g.quest?.done) g.claimQuest();
+  if (!s.art) g.setArt('x'); if (s.decor.includes('atari') && s.stats.arcade < 300) g.arcadeScore(300); while (g.quest?.done) g.claimQuest();
   const locked = x => x.lvl > s.level, cheap = (list, k) => list.filter(x => !locked(x[1]) && x[1].price < s.money * k).sort((a, b) => a[1].price - b[1].price)[0]?.[0];
   for (let i = 0; i < 40 && s.money > 200; i++) {
     const free = g.freeSlots().length, stage = D.STAGES[s.stage + 1];
@@ -39,11 +42,14 @@ export function shop(g) {
   }
 }
 
+// Açılan sohbetlerde rastgele bir seçeneğe basar
+export function chat(g) { for (let i = 0; g.dialog && i < 5; i++) { const r = g.answer(Math.random() < .5 ? 0 : 1); r.next?.(); } }
+
 // react: her karardan önceki tepki süresi (sn)
 export function playDay(g, react = .9, each) {
   let wait = react, t = 0, idle = 0; const dt = .05;
   while (g.phase !== 'summary' && t < 600) {
-    g.update(dt); t += dt; each?.(g, t);
+    g.update(dt); t += dt; each?.(g, t); chat(g);
     for (const c of g.customers) if (['gaz', 'sure'].includes(c.need?.k) && Math.random() < .02) g.tapNeed(c);
     if (g.ev?.type === 'hacker' && !g.ev.found && Math.random() < .006) g.accuse(g.ev.c);
     if (g.s.hype >= 100 && Math.random() < .02) g.startFever();
