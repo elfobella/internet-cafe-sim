@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, newState, loadState, DOOR, SERVE } from '../src/game.js';
+import { Game, newState, loadState, DOOR, SERVE, FAULT_MINI } from '../src/game.js';
 import * as D from '../src/data.js';
 import { playDay, shop, chat } from './bot.mjs';
 import { FRIENDS, CALLS, QUIZ, FEVERS, SEASONS, TALK_BY, seasonOf } from '../src/story.js';
@@ -207,4 +207,10 @@ test('arayüzdeki her simgenin hazır görseli var, fazladan dosya yok', () => {
   // Koddaki düz yazılmış simge adları da listede olmalı
   const keys = new Set(iconKeys()), src = readdirSync(new URL('../src/', import.meta.url)).filter(f => f.endsWith('.js') && f !== 'thumbs.js').map(f => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('\n');
   const used = [...src.matchAll(/'((?:icon|person|gift|equip|infra|food|hat|decor|skill|pc|ride|place|light|desk):[a-z0-9]+)'/g)].map(m => m[1]); assert.ok(used.length > 40); assert.deepEqual(used.filter(k => !keys.has(k)), []);
+});
+
+test('aynı arıza art arda aynı mini oyunu açmaz, her mini oyunun tarifi var', () => {
+  const src = readFileSync(new URL('../src/mini.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/mini2.js', import.meta.url), 'utf8');
+  for (const [k, l] of Object.entries(FAULT_MINI)) { assert.ok(l.length > 1, k + ' için tek mini oyun var'); for (const id of l) assert.ok(new RegExp(`^  ${id}: \\{`, 'm').test(src), id + ' tarifi yok'); }
+  const g = new Game(); let last = null; for (let i = 0; i < 60; i++) { const f = ['virus', 'virus', 'isi', 'headset', 'mouse', 'keyboard'][(i * 7) % 6], k = g.nextMini(FAULT_MINI[f]); assert.notEqual(k, last, `${i}. sırada ${k} tekrar etti`); last = k; }
 });

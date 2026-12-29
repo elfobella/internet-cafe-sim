@@ -13,7 +13,7 @@ const { PARTS, PART_KEYS, GAMES, CUSTOMERS, FOOD, EQUIP, LOOKS, DECOR, INFRA, ST
 const QUEUE_MAX = 6, SAVE_VERSION = 2;
 const CLEAN_T = { mud: .5, wrapper: .28, can: .28, crumbs: .4, spill: .7, desk: .5 };
 const DIRT_W = { mud: 5, wrapper: 6, spill: 9, can: 6, crumbs: 5, desk: 5 };
-export const FAULT_MINI = { virus: 'virus', isi: 'toz', keyboard: 'klavye', mouse: 'kablo', headset: 'kablo' };
+export const FAULT_MINI = { virus: ['virus', 'reklam'], isi: ['toz', 'fan'], keyboard: ['klavye', 'silkele'], mouse: ['dugum', 'kablo'], headset: ['melodi', 'kablo'] }; // her arızanın iki mini oyunu
 const FUN = ['kontra', 'lig', 'futbol', 'soygun', 'neon', 'okey', 'blok'], ONLINE = ['kontra', 'lig', 'futbol', 'sosyal', 'okey'];
 const seatZ = .62, standZ = 1.36;
 
@@ -60,7 +60,7 @@ let uid = 1;
 export class Game {
   constructor(state = newState()) {
     this.s = state;
-    this.on = () => {}; this.mini = null; // mini: arayüz takar, (tür, bilgi) => Promise<puan 0..1 | null>
+    this.on = () => {}; this.miniLog = []; this.mini = null; // mini: arayüz takar, (tür, bilgi) => Promise<puan 0..1 | null>
     this.nav = new Nav();
     this.customers = []; this.staff = []; this.dirt = []; this.coins = []; this.mice = []; this.boxes = [];
     this.phase = 'open'; // open | closing | summary
@@ -585,8 +585,9 @@ export class Game {
   }
 
   // ---------- arıza ----------
+  nextMini(k) { const L = this.miniLog; if (Array.isArray(k)) k = [...k].sort((a, b) => L.lastIndexOf(a) - L.lastIndexOf(b))[0]; L.push(k); return k; } // en uzun süredir oynanmayan gelir
   breakPC(pc, kind) {
-    if (pc.fault) return; pc.fault = kind; const c = this.userOf(pc);
+    if (pc.fault) return; pc.fault = kind; this.faultGap = 6; const c = this.userOf(pc);
     if (c?.state === 'play') { c.broke = true; c.mood -= 6; c.faultT = 0; this.say(c, 'fault', .7); } this.emit('fault', { pc });
   }
   repairCost(pc) { return Math.round(({ virus: 0, isi: 15, keyboard: 20, mouse: 15, headset: 15 }[pc.fault] || 0) * (1 + this.avgTier(pc)) * (1 - this.s.skills.tamir * .12)); }
@@ -597,13 +598,13 @@ export class Game {
     if (w !== this.player) return; const d = DESKS[pc.slot]; if (score) this.dropCoins(d.x, d.z + standZ, (10 + this.s.level * 7) * score, 1 + Math.round(score * 2)); if (score >= .95) this.bump('perfect'); this.score('repair', { x: d.x, z: d.z + standZ });
   }
   faultTick(dt) {
-    if (this.s.card === 'usta' || this.fever > 0 || (this.s.day === 1 && this.s.hour < 13.5)) return; const ac = [1, .75, .5][this.s.infra.ac];
+    if ((this.faultGap = (this.faultGap || 0) - dt) > 0 || this.s.card === 'usta' || this.fever > 0 || (this.s.day === 1 && this.s.hour < 13.5)) return; const ac = [1, .75, .5][this.s.infra.ac];
     for (const pc of this.s.pcs) {
       if (pc.fault) continue; const u = this.userOf(pc); if (u?.state !== 'play' || u.special || u.mom || u.hack) continue;
       const p = pc.parts, heat = (PARTS.cpu.tiers[p.cpu].watt + PARTS.gpu.tiers[p.gpu].watt) / 170;
       const cool = PARTS.cooler.tiers[p.cooler].stat, h = dt / D.HOUR_SEC;
       const lam = (.022 + Math.max(0, heat - cool * 3.2) * .03) * ac;
-      const vir = .03 * (1.15 - PARTS.disk.tiers[p.disk].stat), hw = .014 * (u.type === 'cocuk' ? 3 : 1);
+      const vir = .027 * (1.15 - PARTS.disk.tiers[p.disk].stat), hw = .022 * (u.type === 'cocuk' ? 2.4 : 1);
       if (Math.random() < lam * h) this.breakPC(pc, 'isi');
       else if (Math.random() < vir * h) this.breakPC(pc, 'virus');
       else if (Math.random() < hw * h) this.breakPC(pc, pick(['keyboard', 'mouse', 'headset']));
@@ -768,7 +769,7 @@ export class Game {
       this.move(w, dt, this.speedOf(w) * 1.12); if (dist(w, c) < (s.r || .75)) done();
     } else if (s.mini && w.role === 'player' && this.mini && this.s.set.mini) {
       const f = s.face; if (f) w.ry = Math.atan2(f.x - w.x, f.z - w.z); w.busy = true; w.anim = 'work';
-      const end = sc => { if (w.task !== t) return; w.busy = false; t.score = sc; done(); }; Promise.resolve(this.mini(s.mini, { pc: s.pc, ...s.info })).then(end, () => end(null));
+      const end = sc => { if (w.task !== t) return; w.busy = false; t.score = sc; done(); }; Promise.resolve(this.mini(this.nextMini(s.mini), { pc: s.pc, ...s.info })).then(end, () => end(null));
     } else if (s.work) {
       if (!w.started) { w.started = true; w.workT = 0; w.workMax = s.work; }
       const f = typeof s.face === 'function' ? s.face() : s.face; if (f) w.ry = Math.atan2(f.x - w.x, f.z - w.z);

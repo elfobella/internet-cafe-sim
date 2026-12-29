@@ -148,7 +148,11 @@ export class UI {
   async newPC(pc) { if (!this.g.s.set.mini) return; this.close(); const k = await this.games.open('kur'); if (k) { const l = this.g.buildBonus(pc, k); if (l.length) this.toast(`Kurulum hediyesi: ${l.map(x => D.PARTS[x].label).join(', ')} bir kademe yükseldi`, 'good'); } this.open('pc', this.g.s.pcs.indexOf(pc)); this.api.save(); }
   async arcade() { const g = this.g, best = g.s.stats.arcade, n = await this.games.open('kosu', { best }); if (n == null) return; const left = g.s.arcadeLeft, got = g.arcadeScore(n); this.toast(left > 0 ? `${n} puan, +${tl(got)}. Bugün ${left - 1} ödüllü hakkın kaldı.` : `${n} puan. Ödüllü haklar bitti, yarın yenilenir.`, 'good'); if (n > best) this.splash('Yeni rekor!', n + ' puan'); }
 
-  toast(t, c = '', icon) { const e = document.createElement('div'); e.className = c; e.innerHTML = (icon ? `<img src="${this.src(icon)}" alt="">` : '') + `<span>${t}</span>`; const w = $('#toasts'); w.append(e); while (w.children.length > 2) w.firstChild.remove(); setTimeout(() => e.remove(), 3000); }
+  // Pencere açılmadan çıkan balon bekler, kapanınca kaldığı yerden görünür. Pencere açıkken doğan (.up) yukarıda çıkar.
+  toast(t, c = '', icon) {
+    const e = document.createElement('div'), w = $('#toasts'), cov = () => !$('#modal').hidden || !$('#mini').hidden, up = cov(); e.className = c + (up ? ' up' : ''); e.innerHTML = (icon ? `<img src="${this.src(icon)}" alt="">` : '') + `<span>${t}</span>`; w.append(e); while (w.children.length > 2) w.firstChild.remove();
+    let left = 12; const I = setInterval(() => { if (e.isConnected && (up || !cov() ? --left > 0 : left > 4)) return; e.remove(); clearInterval(I); }, 250);
+  }
   tip(k) { const s = this.g.s.seen ||= {}; if (s['tip_' + k]) return; s['tip_' + k] = 1; this.tips.push(TIP[k]); }
   splash(t, x = '', cls = '') { const e = $('#splash'); e.className = ''; void e.offsetWidth; e.innerHTML = `<b>${t}</b>${x ? `<span>${x}</span>` : ''}`; e.className = 'on ' + cls; }
   banner(icon, name, text) { const b = $('#banner'); b.innerHTML = `<img src="${this.src(icon)}" alt=""><div><b>${name}</b><span>${text}</span></div><i><u></u></i>`; b.className = ''; b.hidden = false; this.ban = 0; $('#hud').classList.add('ev'); }

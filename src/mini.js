@@ -2,18 +2,8 @@
 // Her tarif: { title, hint, T, setup(m), draw(m, x, dt), down(m, p), move(m, p), up(m, p) }. m.end(puan 0..1) oyunu bitirir.
 import { sfx, vibe } from './audio.js';
 import { own } from './util.js';
-
-const INK = '#2b1a2b', RED = '#f0432e', YEL = '#ffc61a', TEAL = '#18a79b', BLUE = '#3b8cf0', W = '#fffaf0', TAU = Math.PI * 2, S = 360;
-const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-
-// ---------- çizim yardımcıları ----------
-const rr = (x, a, b, w, h, r, f, lw = 4, st = INK) => { x.beginPath(); x.roundRect(a, b, w, h, r); if (f) { x.fillStyle = f; x.fill(); } if (lw) { x.lineWidth = lw; x.strokeStyle = st; x.stroke(); } };
-const ci = (x, a, b, r, f, lw = 4, st = INK) => { x.beginPath(); x.arc(a, b, Math.max(0, r), 0, TAU); if (f) { x.fillStyle = f; x.fill(); } if (lw) { x.lineWidth = lw; x.strokeStyle = st; x.stroke(); } };
-const tx = (x, t, a, b, z, f = '#fff', o = 0, al = 'center') => { x.font = `400 ${z}px "Paytone One",sans-serif`; x.textAlign = al; x.textBaseline = 'middle'; if (o) { x.lineWidth = o; x.strokeStyle = INK; x.lineJoin = 'round'; x.strokeText(t, a, b); } x.fillStyle = f; x.fillText(t, a, b); };
-const pl = (x, pts, f, lw = 4) => { x.beginPath(); pts.forEach(p => x.lineTo(p[0], p[1])); x.closePath(); x.fillStyle = f; x.fill(); if (lw) { x.lineWidth = lw; x.lineJoin = 'round'; x.strokeStyle = INK; x.stroke(); } };
-const im = (x, i, a, b, s, rot = 0) => { if (!i?.complete) return; x.save(); x.translate(a, b); x.rotate(rot); x.drawImage(i, -s / 2, -s / 2, s, s); x.restore(); };
-const timed = (left, T) => .72 + .28 * clamp(left / T * 2.4, 0, 1); // erken bitirene tam puan
+import { INK, RED, YEL, TEAL, BLUE, W, TAU, S, rnd, pick, clamp, mix, rr, ci, tx, pl, im, timed, desk } from './ink.js';
+import { MORE } from './mini2.js';
 
 const virus = (x, v, s) => { // dikenli, sinirli bir top
   x.save(); x.translate(v.x, v.y); x.scale(s, s); x.rotate(Math.sin(v.age * 9) * .12); const r = 27;
@@ -29,8 +19,8 @@ const G = {
     title: 'Virüs avı', hint: 'Virüslere dokun. Kedi klasörüne dokunma!', T: 7.6,
     setup(m) { m.n = 9; m.out = 0; m.hit = 0; m.list = []; m.next = .25; },
     draw(m, x, dt) {
-      rr(x, 0, 0, S, S, 0, '#1a8f98', 0); for (let i = 0; i < 6; i++) rr(x, 18 + (i % 2) * 0, 18 + i * 48, 26, 22, 4, ['#ffd45a', '#8fdcff', '#ffd45a', '#fff'][i % 4], 3);
-      rr(x, 0, S - 34, S, 34, 0, '#dcd6c8', 0); rr(x, 6, S - 29, 78, 24, 6, '#3aa04a', 3); tx(x, 'Başlat', 45, S - 16, 14); rr(x, S - 66, S - 29, 60, 24, 6, '#eee9dc', 3); tx(x, '%' + Math.min(99, Math.round(40 + (m.n - m.hit) * 6)), S - 36, S - 16, 14, INK);
+      desk(x, m.t, 1); for (let i = 0; i < 6; i++) { const y = 16 + i * 50; rr(x, 16, y, 13, 9, 3, '#e6a92a', 3); rr(x, 16, y + 5, 32, 22, 5, ['#ffd45a', '#8fdcff', '#ff9ac0'][i % 3], 3.5); rr(x, 18, y + 32, 28, 4, 2, '#ffffff99', 0); }
+      rr(x, S - 66, S - 29, 60, 24, 6, '#eee9dc', 3); tx(x, '%' + Math.min(99, Math.round(40 + (m.n - m.hit) * 6)), S - 36, S - 16, 14, INK);
       m.next -= dt; if (m.next <= 0 && m.out < m.n + 2) { m.next = .56; m.out++; const good = m.out === 4 || m.out === 8; let px, py, k = 0; do { px = rnd(74, S - 46); py = rnd(48, S - 86); } while (k++ < 12 && m.list.some(v => !v.dead && Math.hypot(v.x - px, v.y - py) < 82)); m.list.push({ x: px, y: py, age: 0, good, life: 1.55, c: pick(['#7be36a', '#ff6fa8', '#a06bff', '#ff8a1f']) }); if (!good) m.sfx('pop'); }
       for (const v of m.list) {
         v.age += dt; if (v.dead) continue; if (v.age > v.life) { v.dead = 1; if (!v.good) m.text(v.x, v.y, 'Kaçtı', '#ff9a8a'); continue; }
@@ -153,6 +143,7 @@ const G = {
     up(m) { const q = m.drag; if (!q) return; m.drag = null; const s = q.s; if (Math.hypot(q.x - s.x, q.y - s.y) < s.s * .8) { q.done = s.on = 1; m.ok++; m.burst(s.x, s.y, '#7dff6a', 14); m.sfx('combo', m.ok * 2); vibe(14); if (m.ok === 5) m.end(timed(m.T - m.t, m.T)); } else if (q.y < 240) { m.shake = .7; m.sfx('no'); } },
     late: m => m.ok / 5 * .7,
   },
+  ...MORE,
 };
 
 // Kedi Koşusu: atari makinesindeki sonsuz koşu

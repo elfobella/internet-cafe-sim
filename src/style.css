@@ -118,7 +118,7 @@ input[type=text],textarea{width:100%;min-height:50px;border:var(--ol);border-rad
 .album{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}.album div{background:var(--card);border:2px solid var(--ink);border-radius:16px;text-align:center;font-size:13px;font-weight:700;padding:3px 4px 8px;line-height:1.2}.album img{width:88px;height:88px;display:block;margin:0 auto 4px}.album small{display:block;font-size:13px;font-weight:500;color:var(--mut)}.album .no{background:#ecdcbf}.album .no img{filter:brightness(0) opacity(.45)}
 
 /* ---- pencereler ---- */
-#modal,#mini{position:absolute;inset:0;background:rgba(43,18,48,.72);display:grid;place-items:center;z-index:10;padding:calc(12px + var(--t)) 12px calc(12px + var(--b));overflow:auto;touch-action:pan-y}#mini{z-index:12;touch-action:none}
+#modal,#mini{position:absolute;inset:0;background:rgba(43,18,48,.72);display:grid;justify-items:center;align-items:start;z-index:10;padding:calc(12px + var(--t)) 12px calc(12px + var(--b));overflow:auto;touch-action:pan-y}#mini{z-index:12;touch-action:none}
 .box{background:var(--pap);border:4px solid var(--ink);border-radius:26px;width:min(100%,430px);overflow:hidden;animation:box .28s cubic-bezier(.2,1.4,.4,1)}.box.wide{width:min(100%,560px)}@keyframes box{from{transform:scale(.72);opacity:0}}
 .sign{background:var(--red);border-bottom:4px solid var(--ink);box-shadow:inset 0 -7px 0 var(--yel);color:#fff;padding:13px 16px 19px;text-align:center}
 .box h1{margin:0;font:400 33px/1.05 var(--d);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}.sign p{margin:7px 0 0;font-size:15px;font-weight:600;line-height:1.25}
@@ -187,6 +187,9 @@ label{font-weight:700;font-size:14px;display:grid;gap:6px}
 .say{position:absolute;left:0;top:0;translate:-50% -100%;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:4px 9px;font-size:13px;font-weight:700;white-space:nowrap;animation:box .2s;animation-composition:add}
 #joy{position:absolute;width:112px;height:112px;margin:-56px;border-radius:50%;background:rgba(43,26,43,.34);border:4px solid rgba(255,255,255,.85);pointer-events:none}#joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:var(--yel);border:var(--ol)}
 #toasts{position:absolute;left:0;right:0;bottom:calc(164px + var(--b));display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:20;padding:0 66px}
+#modal>.box,#mini>.box{margin:auto 0} /* ekrandan uzun pencere ortalanınca başlığı yukarıda kayboluyordu: boşluk varsa ortala, yoksa baştan başlat */
+/* pencere açıkken: önceki balonlar bekler, pencerenin kendi balonu yukarıda çıkar (düğmeyi kapatmasın) */
+#modal:not([hidden])~#toasts,#mini:not([hidden])~#toasts{bottom:auto;top:calc(8px + var(--t))}#modal:not([hidden])~#toasts div:not(.up),#mini:not([hidden])~#toasts div:not(.up){display:none}
 #toasts div{background:var(--ink);color:#fff;border-radius:14px;padding:9px 14px;font-weight:600;font-size:14px;line-height:1.25;animation:box .2s;display:flex;align-items:center;gap:8px}#toasts img{width:46px;height:46px;margin:-6px 0 -6px -8px;flex:none}#toasts .good{background:var(--tealD)}#toasts .bad{background:var(--redD)}#toasts .tip{background:var(--yel);color:var(--ink);border:var(--ol);font-size:13px;padding:6px 12px}.mg #toasts{display:none}
 #load{position:absolute;inset:0;background:var(--red);color:#fff;display:grid;place-content:center;text-align:center;gap:8px;z-index:30;transition:opacity .3s}#load b{font:400 44px/1 var(--d);color:var(--yel)}#load.off{opacity:0;pointer-events:none}
 
