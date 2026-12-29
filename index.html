@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>İnternet Kafe Simülasyonu</title>
+<meta name="claude:search" content="İnternet kafe işletme oyunu: telefonda oynanan 3 boyutlu, Türkçe bir simülasyon. Müşterilere masa açılır, yerler temizlenir, ekran kartı, işlemci, klavye, mouse gibi parçalar yükseltilir, dükkânın zemini ve duvarları yenilenir, çalışan alınır ve dükkân büyütülür. Internet Cafe Simulator tarzı bir işletme oyunu.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#e5341f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="İnternet Kafe">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+</head>
+<body>
+<canvas id="c" aria-label="İnternet kafenin üç boyutlu görünümü"></canvas>
+<div id="fx" aria-hidden="true"></div>
+<div id="bub"></div>
+<div id="joy" hidden><i></i></div>
+<header id="hud" hidden>
+  <div class="row">
+    <div id="money" class="lcd"></div>
+    <div id="clock"><b id="hour"></b><span id="day"></span><i><u id="dayp"></u></i></div>
+    <button id="gear" data-act="menu" aria-label="Ayarlar"></button>
+  </div>
+  <div class="row stats">
+    <div id="lvl" title="Seviye"><b></b><i><u></u></i></div>
+    <div id="rep" title="Ün"></div>
+    <div id="cln" title="Temizlik"></div>
+  </div>
+  <button id="quest" data-act="quest"></button>
+</header>
+<div id="banner" role="status" hidden></div>
+<div id="side" hidden>
+  <button data-act="speed" id="speed" aria-label="Oyun hızı"></button>
+  <button data-act="zin" aria-label="Yakınlaştır">+</button>
+  <button data-act="zout" aria-label="Uzaklaştır">−</button>
+</div>
+<nav id="nav" hidden></nav>
+<section id="sheet" aria-label="Mağaza"><div id="head"></div><div id="sub"></div><div id="body"></div></section>
+<div id="modal" hidden></div>
+<div id="toasts" role="status"></div>
+<div id="load"><b>İnternet Kafe</b><span>Bilgisayarlar açılıyor</span></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
