@@ -21,13 +21,23 @@ function dance(P, kind, t, u, s) {
   else { P.ua = h > 0 ? [-2.85, -.5] : [-.5, -2.85]; P.uz = h > 0 ? [-.55, .5] : [-.5, .55]; P.fa = [-.25, -.25]; P.sz = h * .22; P.hz = -h * .2; P.y += Math.abs(b) * .05; if (!s) P.th = [-Math.max(0, b) * .3, -Math.max(0, -b) * .3]; }
 }
 
+// Gölge kalıbı: ayrıntılı gövdeyi gölge haritasına ikinci kez çizmek yerine kemiklere oturan basit yuvarlaklar gölge düşürür.
+// Kalabalık günde karedeki üçgenlerin üçte birini kurtarır. [kemik, kemiğe göre yeri, yarıçapları]
+const SHADE = [['head', [0, .25, 0], [.3, .28, .29]], ['spine', [0, .14, 0], [.2, .2, .16]], ['hip', [0, 0, 0], [.18, .11, .15]],
+  ...['L', 'R'].flatMap(k => [['ua' + k, [0, -.07, 0], [.07, .12, .07]], ['fa' + k, [0, -.08, 0], [.065, .13, .065]], ['th' + k, [0, -.08, 0], [.085, .13, .09]], ['sh' + k, [0, -.1, .02], [.08, .12, .11]]])
+].map(([b, o, r]) => [b, new THREE.Matrix4().makeTranslation(...o).scale(new THREE.Vector3(...r))]);
+const MX = new THREE.Matrix4(), CROWD = 60;
+
 export class Chars {
-  constructor(view) { this.v = view; this.g = view.g; this.map = new Map(); this.geo = new Map(); this.foods = new Map(); this.t = 0; }
+  constructor(view) { this.v = view; this.g = view.g; this.map = new Map(); this.geo = new Map(); this.foods = new Map(); this.t = 0;
+    const m = this.sh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshBasicMaterial(), CROWD * SHADE.length); m.castShadow = true; m.frustumCulled = false; m.count = m.n = 0; view.scene.add(m);
+    m.onBeforeShadow = () => { m.count = m.n; }; m.onAfterShadow = () => { m.count = 0; }; // yalnızca gölge haritasında var, ekranda hiç çizilmez
+  }
 
   person(type, seed, hat = '') { const key = type + seed + hat; if (!this.geo.has(key)) this.geo.set(key, personGeo(type, seed, hat)); return this.geo.get(key); }
   make(type, seed, hat) {
     const { m, B } = skinMesh(this.person(type, seed, hat), this.v.mats.lit, BONES, 1.4), root = new THREE.Group(), tilt = new THREE.Group();
-    m.castShadow = true; tilt.add(m); root.add(tilt); this.v.scene.add(root);
+    tilt.add(m); root.add(tilt); this.v.scene.add(root);
     return { root, tilt, m, B, type, ph: Math.random() * 6, props: {}, ry: 0, hop: 0, sq: 0, em: Math.random(), blink: Math.random() * 4, look: 0 };
   }
   drop(ch) { this.v.scene.remove(ch.root); ch.m.skeleton.dispose(); }
@@ -149,8 +159,13 @@ export class Chars {
     for (const [id, ch] of this.map) if (!seen.has(id)) { this.drop(ch); this.map.delete(id); }
     n = this.catSync(dt, n); return n;
   }
+  shade() {
+    const m = this.sh; m.n = 0; if (!this.v.r.shadowMap.enabled) return; let k = 0;
+    for (const ch of this.map.values()) { if (!ch.root.visible || !ch.tilt.visible || k >= CROWD * SHADE.length) continue; for (const [b, l] of SHADE) m.setMatrixAt(k++, MX.multiplyMatrices(ch.B[b].matrixWorld, l)); }
+    m.n = k; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, k * 16); m.instanceMatrix.needsUpdate = true;
+  }
   faces(dt) {
-    const F = this.v.fx.faces; F.begin();
+    this.shade(); const F = this.v.fx.faces; F.begin();
     for (const a of [this.g.player, ...this.g.staff, ...this.g.customers]) {
       const ch = this.map.get(a.id); if (!ch?.root.visible || a.hidden || NOFACE.has(ch.type)) continue;
       let f = this.faceOf(ch, a); ch.blink -= dt; if (ch.blink < 0) ch.blink = 2 + Math.random() * 4; if (ch.blink < .13 && [0, 2, 3, 7, 12].includes(f)) f = FACE.blink; F.put(ch.B.head, f);
